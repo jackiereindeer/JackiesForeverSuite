@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: JackiesForeverSuite
+## Notes: Modular QoL, Map, Tracker, Dark UI, Window Mover, and Buff Reminder suite for WoW: Forever.
+## Author: Jackie
+## Version: 1.0.0
+## SavedVariables: JackiesForeverSuiteDB
+
+Core\Init.lua
+Core\Config.lua
+Core\UI.lua
+Modules\QoL.lua
+Modules\WorldMap.lua
+Modules\TrackerBar.lua
+Modules\DarkUI.lua
+Modules\WindowMover.lua
+Modules\BuffReminders.lua
+Modules\FutureHooks.lua
