@@ -190,8 +190,9 @@ local function BuildBar()
     barFrame.barLeft = MakeText("LEFT", "LEFT", 6, 0)
     barFrame.barCenter = MakeText("CENTER", "CENTER", 0, 0)
     barFrame.barRight = MakeText("RIGHT", "RIGHT", -6, 0)
-    barFrame.bottomLeft = MakeText("TOPLEFT", "BOTTOMLEFT", 2, -3)
-    barFrame.bottomRight = MakeText("TOPRIGHT", "BOTTOMRIGHT", -2, -3)
+    local BOTTOM_TEXT_DROP = 7   -- px below the bar; clears the 2px dark outline
+    barFrame.bottomLeft = MakeText("TOPLEFT", "BOTTOMLEFT", 2, -BOTTOM_TEXT_DROP)
+    barFrame.bottomRight = MakeText("TOPRIGHT", "BOTTOMRIGHT", -2, -BOTTOM_TEXT_DROP)
 
     -- Dark UI outline and colors (no-op if the Dark UI module isn't loaded).
     if ns.modules.DarkUI and ns.modules.DarkUI.ApplyTrackerBar then
