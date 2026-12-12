@@ -156,6 +156,14 @@ Files: `Modules/DotCalculator.lua` (toc, after SealTwister), `ns.defaults.dotCal
 - **Safety:** every health, aura and combat log value goes through `ns:SafeValue`; each redraw is in `pcall`; anything unreadable hides the overlay. Redraws are event driven (`UNIT_HEALTH`, `UNIT_MAXHEALTH`, `UNIT_AURA`, `PLAYER_TARGET_CHANGED`, nameplate events, `PLAYER_REGEN_ENABLED`) folded into one 0.1 s timer. No `OnUpdate`. Overlay creation is deliberately not deferred in combat (it is an unprotected frame; deferring would leave pulled mobs bare).
 - **Frame names:** target bar path `TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer.HealthBar` is from Blizzard's `TargetFrame.xml` (Gethe mirror), with global `TargetFrameHealthBar` as fallback (DarkUI uses that global). **The nameplate health bar key is NOT confirmed for this client**: the code tries `UnitFrame.healthBar`, `UnitFrame.HealthBarsContainer.healthBar/HealthBar`, then scans for a StatusBar child. `/jfsdot` reports whether bars were found.
 
+### 5e. World Map pins (session 9) [code, untested in game]
+Files: `Modules/WorldMap.lua` only. Config and UI were not changed: `showFlightMasters` and `showDungeons` already existed as independent defaults with checkboxes on page 2.
+- Flight pins use `MapTaxiNodeInfo.isUndiscovered` (checked in Blizzard API docs and its FlightPointDataProvider). Unknown paths are dimmed gray (`dim` flag in `PlacePin`); tooltip subtext is "Known/Unknown Flight Path | Faction". Node fields go through `ns:SafeValue`.
+- API dungeon entrances show their `description` as a third tooltip line (`extra`). The entrance API has no level range, so levels still come only from the static `DUNGEON_PINS` table.
+- `WorldMap:OnInit` registers `TAXIMAP_OPENED` and `TAXI_NODE_STATUS_CHANGED` through pcall; `QueueRefresh` folds triggers into one refresh after 0.1 s. Pins are cleared on map `OnHide` and at the start of every `Refresh`.
+- Not done: `WORLD_MAP_OPEN` (not found in retail source; existing `OnMapChanged` and `OnShow` hooks cover it). No combat check, since pins are our own unprotected frames.
+- Open risk: if this client already draws flight points and entrances natively, pins may be doubled. Unchecked.
+
 ### Other design facts still in force
 See section 8 (decisions). Tunables in `DarkUI.lua` [code]: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `BAR_GAP_FRAMES` = MultiBarBottomLeft, MultiBarBottomRight, StanceBar, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`.
 

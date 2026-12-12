@@ -61,6 +61,9 @@ local function AcquirePin(canvas)
             if self.info.subtext then
                 GameTooltip:AddLine(self.info.subtext, 0.85, 0.85, 0.85)
             end
+            if self.info.extra then
+                GameTooltip:AddLine(self.info.extra, 0.6, 0.6, 0.6, true)
+            end
             GameTooltip:Show()
         end)
         pin:SetScript("OnLeave", function()
@@ -86,6 +89,12 @@ local function PlacePin(canvas, info)
     pin.info = info
     pin:SetSize(info.size or 16, info.size or 16)
     pin.tex:SetTexture(info.icon)
+    -- Unknown flight paths are dimmed and gray; everything else is full color.
+    if info.dim then
+        pin.tex:SetVertexColor(0.5, 0.5, 0.5, 0.75)
+    else
+        pin.tex:SetVertexColor(1, 1, 1, 1)
+    end
     local w, h = canvas:GetSize()
     pin:ClearAllPoints()
     pin:SetPoint("CENTER", canvas, "TOPLEFT", info.x * w, -info.y * h)
@@ -122,18 +131,26 @@ function WorldMap:Refresh()
     local playerFaction = UnitFactionGroup("player")
 
     if db.showFlightMasters and C_TaxiMap and C_TaxiMap.GetTaxiNodesForMap then
+        local F = Enum and Enum.FlightPathFaction
         for _, node in ipairs(C_TaxiMap.GetTaxiNodesForMap(mapID) or {}) do
-            local allow = (node.faction == Enum.FlightPathFaction.Neutral)
-                or (playerFaction == "Alliance" and node.faction == Enum.FlightPathFaction.Alliance)
-                or (playerFaction == "Horde" and node.faction == Enum.FlightPathFaction.Horde)
-            if allow and node.position then
+            local faction = ns:SafeValue(node.faction)
+            local pos = ns:SafeValue(node.position)
+            local allow = F and (faction == F.Neutral
+                or (playerFaction == "Alliance" and faction == F.Alliance)
+                or (playerFaction == "Horde" and faction == F.Horde))
+            if allow and pos then
+                local unknown = ns:SafeValue(node.isUndiscovered) and true or false
+                local factionText = "Neutral"
+                if F and faction == F.Alliance then factionText = "Alliance"
+                elseif F and faction == F.Horde then factionText = "Horde" end
                 PlacePin(canvas, {
-                    x = node.position.x,
-                    y = node.position.y,
-                    name = node.name or "Flight Master",
-                    subtext = "Flight Master",
+                    x = pos.x,
+                    y = pos.y,
+                    name = ns:SafeValue(node.name) or "Flight Master",
+                    subtext = (unknown and "Unknown Flight Path" or "Known Flight Path") .. " | " .. factionText,
                     icon = "Interface\\MINIMAP\\Tracking\\FlightMaster",
                     size = 16,
+                    dim = unknown,
                 })
             end
         end
@@ -156,13 +173,17 @@ function WorldMap:Refresh()
         local seen = {}
         if C_EncounterJournal and C_EncounterJournal.GetDungeonEntrancesForMap then
             for _, e in ipairs(C_EncounterJournal.GetDungeonEntrancesForMap(mapID) or {}) do
-                if e.position then
-                    seen[e.name] = true
+                local pos = ns:SafeValue(e.position)
+                local ename = ns:SafeValue(e.name)
+                if pos and ename then
+                    seen[ename] = true
+                    local desc = ns:SafeValue(e.description)
                     PlacePin(canvas, {
-                        x = e.position.x,
-                        y = e.position.y,
-                        name = e.name,
+                        x = pos.x,
+                        y = pos.y,
+                        name = ename,
                         subtext = "Instance Entrance",
+                        extra = (desc and desc ~= "") and desc or nil,
                         icon = "Interface\\MINIMAP\\Dungeon",
                         size = 18,
                     })
@@ -188,9 +209,29 @@ function WorldMap:Refresh()
     self:ApplyExplorationTint()
 end
 
+-- Several triggers can fire together (map change plus taxi events), so they
+-- fold into one refresh a moment later.
+local refreshQueued = false
+function WorldMap:QueueRefresh()
+    if refreshQueued then return end
+    refreshQueued = true
+    C_Timer.After(0.1, function()
+        refreshQueued = false
+        WorldMap:Refresh()
+    end)
+end
+
+function WorldMap:OnInit()
+    -- Registered through pcall in case this client lacks an event name.
+    for _, event in ipairs({ "TAXIMAP_OPENED", "TAXI_NODE_STATUS_CHANGED" }) do
+        pcall(ns.RegisterEvent, ns, event, function() WorldMap:QueueRefresh() end)
+    end
+end
+
 function WorldMap:OnEnable()
     if not WorldMapFrame or self.initialized then return end
     self.initialized = true
+    WorldMapFrame:HookScript("OnHide", ClearPins)
     -- Only hook the method if this client's map frame has it (a missing method
     -- would otherwise be an error every time the addon loads).
     if WorldMapFrame.OnMapChanged then
