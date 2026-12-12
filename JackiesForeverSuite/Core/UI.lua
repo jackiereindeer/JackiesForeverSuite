@@ -15,18 +15,26 @@ local CONTENT_X = SIDEBAR_W + 28            -- left edge of page content
 local PAGE_W = WINDOW_W - CONTENT_X - 28    -- usable page width (624)
 local COL2 = 320                            -- x of the right-hand column on a page
 
+-- Warm dark palette: cocoa page, deeper wine sidebar, coral accent, cream text.
 local C = {
-    bg      = { 0.075, 0.075, 0.090, 1 },
-    sidebar = { 0.050, 0.050, 0.062, 1 },
-    border  = { 0.165, 0.165, 0.195, 1 },
-    surface = { 0.110, 0.110, 0.135, 1 },
-    hover   = { 0.155, 0.155, 0.190, 1 },
-    text    = { 0.92, 0.92, 0.94, 1 },
-    muted   = { 0.56, 0.56, 0.62, 1 },
-    dim     = { 0.36, 0.36, 0.40, 1 },
-    onAccent = { 0.08, 0.08, 0.10, 1 },     -- text drawn on top of the accent color
-    accent  = { 0.95, 0.50, 0.60, 1 },      -- rose. Lavender would be 0.70, 0.53, 1.00
+    bg      = { 0.135, 0.098, 0.078, 1 },   -- dark chocolate page
+    sidebar = { 0.215, 0.140, 0.105, 1 },   -- milk-chocolate brown
+    border  = { 0.380, 0.255, 0.190, 1 },   -- warm brown lines
+    surface = { 0.205, 0.150, 0.118, 1 },   -- button / box fill
+    hover   = { 0.310, 0.210, 0.155, 1 },
+    text    = { 0.980, 0.940, 0.880, 1 },   -- cream
+    muted   = { 0.800, 0.650, 0.520, 1 },   -- tan
+    dim     = { 0.560, 0.430, 0.350, 1 },
+    onAccent = { 0.150, 0.095, 0.075, 1 },  -- text drawn on top of the accent color
+    accent  = { 0.900, 0.500, 0.370, 1 },   -- orange coral, like the fur
+    red     = { 0.870, 0.150, 0.200, 1 },   -- candy-cane red, used in small touches
+    brand   = { 0.985, 0.850, 0.720, 1 },   -- cream peach, the name on the sidebar
+    navText = { 0.930, 0.810, 0.690, 1 },   -- sidebar labels
+    navDim  = { 0.700, 0.540, 0.430, 1 },
 }
+local TEXT_SHADOW_ALPHA = 0.5
+local ROUND_TEX = "Interface\\AddOns\\" .. addonName .. "\\Media\\Round.tga"
+local ROUND_MARGIN = 8                      -- corner size in px; lower = less round
 
 -- Poppins ships inside the addon (Media folder, SIL Open Font License, see Media/OFL.txt).
 local MEDIA = "Interface\\AddOns\\" .. addonName .. "\\Media\\"
@@ -39,7 +47,7 @@ local function MakeFont(name, path, size, color)
     f:SetFont(path, size, "")
     f:SetTextColor(color[1], color[2], color[3], color[4])
     f:SetShadowOffset(1, -1)
-    f:SetShadowColor(0, 0, 0, 0.6)
+    f:SetShadowColor(0, 0, 0, TEXT_SHADOW_ALPHA)
     return f
 end
 MakeFont("JFS_FontBody", FONT_BODY, 12, C.text)
@@ -47,7 +55,8 @@ MakeFont("JFS_FontSmall", FONT_BODY, 11, C.muted)
 MakeFont("JFS_FontSection", FONT_HEAD, 10, C.accent)
 MakeFont("JFS_FontClose", FONT_BODY, 16, C.muted)
 MakeFont("JFS_FontTitle", FONT_HEAD, 19, C.text)
-MakeFont("JFS_FontBrand", FONT_HEAD, 16, C.accent)
+MakeFont("JFS_FontBrand", FONT_HEAD, 16, C.brand)
+MakeFont("JFS_FontFooter", FONT_HEAD, 13, C.navDim)
 
 local PAGES = {
     { nav = "Quality of Life" },
@@ -63,7 +72,20 @@ local PAGES = {
 -- Small drawing helpers
 ----------------------------------------------------------------------
 local function Fill(tex, color)
-    tex:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+    if tex.isRound then
+        tex:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
+    else
+        tex:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+    end
+end
+
+-- Turns a texture into a rounded-corner shape (nine-slice of Media/Round.tga).
+-- If this client lacks SetTextureSliceMargins, the texture stays a flat square.
+local function MakeRound(tex)
+    if not tex.SetTextureSliceMargins then return end
+    tex:SetTexture(ROUND_TEX)
+    tex:SetTextureSliceMargins(ROUND_MARGIN, ROUND_MARGIN, ROUND_MARGIN, ROUND_MARGIN)
+    tex.isRound = true
 end
 
 local function SetColor(fs, color)
@@ -75,10 +97,12 @@ end
 local function AddBox(frame, fillColor, borderColor)
     local border = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
     border:SetAllPoints()
+    MakeRound(border)
     Fill(border, borderColor or C.border)
     local inner = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
     inner:SetPoint("TOPLEFT", 1, -1)
     inner:SetPoint("BOTTOMRIGHT", -1, 1)
+    MakeRound(inner)
     Fill(inner, fillColor or C.surface)
     frame.boxBorder, frame.boxFill = border, inner
 end
@@ -114,7 +138,7 @@ local function CreateCheckbox(parent, label, x, y, getter, setter)
     local mark = cb:CreateTexture(nil, "ARTWORK")
     mark:SetPoint("TOPLEFT", 4, -4)
     mark:SetPoint("BOTTOMRIGHT", -4, 4)
-    Fill(mark, C.accent)
+    Fill(mark, C.red)
 
     cb.Text = cb:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
     cb.Text:SetPoint("LEFT", cb, "RIGHT", 8, 0)
@@ -143,16 +167,25 @@ local function CreateButton(parent, text, x, y, w, h, onClick)
     local btn = CreateFrame("Button", nil, parent)
     btn:SetPoint("TOPLEFT", x, y)
     btn:SetSize(w, h)
+    -- Soft warm glow that shows on hover, drawn first so it sits behind the box.
+    local glow = btn:CreateTexture(nil, "BACKGROUND", nil, -8)
+    glow:SetPoint("TOPLEFT", -3, 3)
+    glow:SetPoint("BOTTOMRIGHT", 3, -3)
+    MakeRound(glow)
+    Fill(glow, { C.accent[1], C.accent[2], C.accent[3], 0.28 })
+    glow:Hide()
     AddBox(btn, C.surface, C.border)
     local fs = btn:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
     fs:SetPoint("CENTER")
     btn:SetFontString(fs)
     btn:SetText(text)
     btn:SetScript("OnEnter", function(self)
+        glow:Show()
         Fill(self.boxBorder, C.accent)
         Fill(self.boxFill, C.hover)
     end)
     btn:SetScript("OnLeave", function(self)
+        glow:Hide()
         Fill(self.boxBorder, C.border)
         Fill(self.boxFill, C.surface)
     end)
@@ -237,7 +270,7 @@ local function CreateSlider(parent, label, x, y, minVal, maxVal, step, getter, s
     track:SetPoint("LEFT")
     track:SetPoint("RIGHT")
     track:SetHeight(4)
-    Fill(track, C.surface)
+    Fill(track, C.border)
 
     -- Accent fill from the left end of the track up to the thumb.
     local fill = slider:CreateTexture(nil, "ARTWORK")
@@ -255,10 +288,15 @@ local function CreateSlider(parent, label, x, y, minVal, maxVal, step, getter, s
     slider:SetScript("OnLeave", function() thumb:SetVertexColor(C.text[1], C.text[2], C.text[3], 1) end)
     slider:SetScript("OnShow", function(self)
         local v = getter()
+        -- Moving the slider to show the saved value must not count as the player
+        -- changing it (that would re-save and re-apply the setting on every open).
+        self.syncing = true
         self:SetValue(v)
+        self.syncing = false
         UpdateText(v)
     end)
     slider:SetScript("OnValueChanged", function(self, value)
+        if self.syncing then return end
         value = math.floor((value / step) + 0.5) * step
         UpdateText(value)
         setter(value)
@@ -453,7 +491,7 @@ local function CreateNavButton(parent, index, label)
     nav.bar:SetPoint("TOPLEFT")
     nav.bar:SetPoint("BOTTOMLEFT")
     nav.bar:SetWidth(3)
-    Fill(nav.bar, C.accent)
+    Fill(nav.bar, C.red)
 
     nav.text = nav:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
     nav.text:SetPoint("LEFT", 22, 0)
@@ -463,18 +501,18 @@ local function CreateNavButton(parent, index, label)
         self.selected = on
         self.bar:SetShown(on)
         if on then
-            Fill(self.bg, C.surface)
-            SetColor(self.text, C.text)
+            Fill(self.bg, C.bg)
+            SetColor(self.text, C.text)          -- cream when selected
         else
             self.bg:SetColorTexture(1, 1, 1, 0)
-            SetColor(self.text, C.muted)
+            SetColor(self.text, C.navText)
         end
     end
 
     nav:SetScript("OnEnter", function(self)
         if not self.selected then
             Fill(self.bg, C.hover)
-            SetColor(self.text, C.text)
+            SetColor(self.text, C.brand)
         end
     end)
     nav:SetScript("OnLeave", function(self) self:SetSelected(self.selected) end)
@@ -508,20 +546,20 @@ local function BuildSettingsWindow()
     sidebar:SetWidth(SIDEBAR_W - 1)
     local sideBg = sidebar:CreateTexture(nil, "BACKGROUND")
     sideBg:SetAllPoints()
+    MakeRound(sideBg)                 -- rounded so it follows the window's corners
     Fill(sideBg, C.sidebar)
+    local sideFill = sidebar:CreateTexture(nil, "BACKGROUND")   -- squares off the right edge
+    sideFill:SetPoint("TOPRIGHT")
+    sideFill:SetPoint("BOTTOMRIGHT")
+    sideFill:SetWidth(ROUND_MARGIN * 2)
+    Fill(sideFill, C.sidebar)
     local sideLine = sidebar:CreateTexture(nil, "ARTWORK")
     sideLine:SetPoint("TOPRIGHT")
     sideLine:SetPoint("BOTTOMRIGHT")
     sideLine:SetWidth(1)
     Fill(sideLine, C.border)
-    local topStripe = sidebar:CreateTexture(nil, "ARTWORK")
-    topStripe:SetPoint("TOPLEFT")
-    topStripe:SetPoint("TOPRIGHT")
-    topStripe:SetHeight(2)
-    Fill(topStripe, C.accent)
-
     local brandSmall = Text(sidebar, "JFS_FontSmall", 22, -24, "JACKIE'S")
-    SetColor(brandSmall, C.muted)
+    SetColor(brandSmall, C.navDim)
     Text(sidebar, "JFS_FontBrand", 22, -40, "Forever Suite")
 
     for i, page in ipairs(PAGES) do
@@ -535,9 +573,10 @@ local function BuildSettingsWindow()
     reloadBtn:SetPoint("BOTTOMLEFT", 20, 46)
 
     local footer = sidebar:CreateFontString(nil, "OVERLAY", "JFS_FontSmall")
-    footer:SetPoint("BOTTOMLEFT", 22, 22)
-    footer:SetText("/jfs  or  /reindeer")
-    SetColor(footer, C.dim)
+    footer:SetFontObject("JFS_FontFooter")
+    footer:SetPoint("BOTTOM", sidebar, "BOTTOM", 0, 20)
+    footer:SetText("/jfs")
+    SetColor(footer, C.navDim)
 
     -- Close button
     local closeBtn = CreateFrame("Button", nil, mainFrame)
@@ -546,17 +585,22 @@ local function BuildSettingsWindow()
     local closeText = closeBtn:CreateFontString(nil, "OVERLAY", "JFS_FontClose")
     closeText:SetPoint("CENTER")
     closeText:SetText("x")
-    closeBtn:SetScript("OnEnter", function() SetColor(closeText, C.accent) end)
+    closeBtn:SetScript("OnEnter", function() SetColor(closeText, C.red) end)
     closeBtn:SetScript("OnLeave", function() SetColor(closeText, C.muted) end)
     closeBtn:SetScript("OnClick", function() mainFrame:Hide() end)
 
     -- Page header
     pageTitle = Text(mainFrame, "JFS_FontTitle", CONTENT_X, -26)
     pageDesc = Text(mainFrame, "JFS_FontSmall", CONTENT_X, -54)
-    local headerLine = mainFrame:CreateTexture(nil, "ARTWORK")
-    headerLine:SetPoint("TOPLEFT", CONTENT_X, -76)
-    headerLine:SetSize(PAGE_W, 1)
-    Fill(headerLine, C.border)
+    -- Candy-cane stripe under the page title: red and cream blocks in a row.
+    local STRIPE_W, STRIPE_H = 8, 3
+    local stripeCount = math.floor(PAGE_W / STRIPE_W)
+    for i = 0, stripeCount - 1 do
+        local seg = mainFrame:CreateTexture(nil, "ARTWORK")
+        seg:SetPoint("TOPLEFT", CONTENT_X + i * STRIPE_W, -76)
+        seg:SetSize(STRIPE_W, STRIPE_H)
+        Fill(seg, (i % 2 == 0) and C.red or C.text)
+    end
 
     for i = 1, #PAGES do
         local panel = CreateFrame("Frame", nil, mainFrame)
@@ -757,10 +801,20 @@ local function BuildSettingsWindow()
             hexBox:SetText(ColorToHex(c))
         end
 
+        -- Dragging the color wheel fires this dozens of times a second, and each
+        -- full restyle is heavy. The color is saved at once; the restyle runs once
+        -- shortly after the last change.
+        local applyQueued = false
         local function SetBarColor(r, g, b)
             db.darkUI.color = { r = r, g = g, b = b }
             RefreshBarColor()
-            ApplyAll()
+            if not applyQueued then
+                applyQueued = true
+                C_Timer.After(0.05, function()
+                    applyQueued = false
+                    ApplyAll()
+                end)
+            end
         end
 
         local function ApplyHexText(text)
@@ -1312,12 +1366,12 @@ ns:RegisterEvent("PLAYER_LOGIN", function()
 
         local desc = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         desc:SetPoint("TOPLEFT", 16, -48)
-        desc:SetText("Click below to open the standalone /reindeer configuration window.\nNote: Some UI changes (like Dark UI or Action Bar text) may require a /reload.")
+        desc:SetText("Click below to open the standalone /jfs configuration window.\nNote: Some UI changes (like Dark UI or Action Bar text) may require a /reload.")
 
         local btn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
         btn:SetPoint("TOPLEFT", 16, -94)
         btn:SetSize(200, 28)
-        btn:SetText("Open /reindeer Settings")
+        btn:SetText("Open /jfs Settings")
         btn:SetScript("OnClick", function()
             ns:ToggleSettings()
         end)

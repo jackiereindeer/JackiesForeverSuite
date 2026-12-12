@@ -191,9 +191,13 @@ end
 function WorldMap:OnEnable()
     if not WorldMapFrame or self.initialized then return end
     self.initialized = true
-    hooksecurefunc(WorldMapFrame, "OnMapChanged", function()
-        WorldMap:Refresh()
-    end)
+    -- Only hook the method if this client's map frame has it (a missing method
+    -- would otherwise be an error every time the addon loads).
+    if WorldMapFrame.OnMapChanged then
+        hooksecurefunc(WorldMapFrame, "OnMapChanged", function()
+            WorldMap:Refresh()
+        end)
+    end
     WorldMapFrame:HookScript("OnShow", function()
         WorldMap:Refresh()
     end)

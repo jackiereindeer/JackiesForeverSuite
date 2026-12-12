@@ -317,6 +317,16 @@ local function UpdateText(now)
     end
 end
 
+-- The bar moves every frame, but the numbers only need to change a few times
+-- a second. Rebuilding the text 60 times a second just creates garbage.
+local TEXT_INTERVAL = 0.05
+local textTimer = TEXT_INTERVAL
+
+-- The bar's range is the cast's length; it only changes when a cast starts or is pushed back.
+local function SyncRange()
+    statusBar:SetMinMaxValues(0, math.max(0.001, cast.finish - cast.start))
+end
+
 local function OnUpdate(self, elapsed)
     local now = GetTime()
     if cast.active then
@@ -328,10 +338,13 @@ local function OnUpdate(self, elapsed)
             value = now - cast.start      -- casts fill
         end
         value = math.max(0, math.min(duration, value))
-        statusBar:SetMinMaxValues(0, duration)
         statusBar:SetValue(value)
         spark:SetShown(StyleHasSpark() and value > 0 and value < duration)
-        UpdateText(now)
+        textTimer = textTimer + elapsed
+        if textTimer >= TEXT_INTERVAL then
+            textTimer = 0
+            UpdateText(now)
+        end
     elseif waitingSince then
         -- Between two crafts of one queue: keep the bar up for the next one.
         if now - waitingSince > QUEUE_GAP then
@@ -396,9 +409,11 @@ local function StartCast(isChannel)
 
     fading, waitingSince = false, nil
     SetFill(GetFillColor())
+    SyncRange()
     nameText:SetText(name)
     frame:SetAlpha(1)
     frame:Show()
+    textTimer = TEXT_INTERVAL   -- draw the text on this first frame
     OnUpdate(frame, 0)
     UpdateLag()
 end
@@ -409,6 +424,7 @@ local function RefreshTimes(isChannel)
     local name, startTime, endTime = ReadCast(isChannel)
     if name then
         cast.start, cast.finish = startTime, endTime
+        SyncRange()
         UpdateLag()   -- pushback makes the cast longer, so the slit gets narrower
     end
 end

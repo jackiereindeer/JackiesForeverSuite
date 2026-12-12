@@ -40,7 +40,19 @@ local function FormatDuration(sec)
     return string.format("%dm", m)
 end
 
+-- Adding up the XP of every completed quest walks the whole quest log, so the
+-- result is kept and only recalculated when the quest log changes (or every
+-- 10 seconds as a safety net).
+local questXPCache, questXPDirty, questXPStamp = 0, true, 0
+local QUEST_XP_MAX_AGE = 10
+
 local function GetCompletedQuestXP()
+    local now = GetTime()
+    if not questXPDirty and now - questXPStamp < QUEST_XP_MAX_AGE then
+        return questXPCache
+    end
+    questXPDirty, questXPStamp = false, now
+
     local total = 0
     local numEntries = C_QuestLog.GetNumQuestLogEntries()
     for i = 1, numEntries do
@@ -50,6 +62,7 @@ local function GetCompletedQuestXP()
             total = total + (xp or 0)
         end
     end
+    questXPCache = total
     return total
 end
 
@@ -193,6 +206,11 @@ local function BuildBar()
     local BOTTOM_TEXT_DROP = 7   -- px below the bar; clears the 2px dark outline
     barFrame.bottomLeft = MakeText("TOPLEFT", "BOTTOMLEFT", 2, -BOTTOM_TEXT_DROP)
     barFrame.bottomRight = MakeText("TOPRIGHT", "BOTTOMRIGHT", -2, -BOTTOM_TEXT_DROP)
+    -- All seven texts in one list, so they can be restyled together.
+    barFrame.texts = {
+        barFrame.topLeft, barFrame.topRight, barFrame.barLeft, barFrame.barCenter,
+        barFrame.barRight, barFrame.bottomLeft, barFrame.bottomRight,
+    }
 
     -- Dark UI outline and colors (no-op if the Dark UI module isn't loaded).
     if ns.modules.DarkUI and ns.modules.DarkUI.ApplyTrackerBar then
@@ -237,14 +255,21 @@ function TrackerBar:Refresh()
     f:Show()
     f:SetSize(db.width, db.height)
 
+    -- Textures and fonts only change when the settings do, not every second.
     local tex = TEXTURES[db.texture] or TEXTURES.Flat
-    f.restedBar:SetStatusBarTexture(tex)
-    f.questBar:SetStatusBarTexture(tex)
-    f.mainBar:SetStatusBarTexture(tex)
+    if f.appliedTexture ~= tex then
+        f.appliedTexture = tex
+        f.restedBar:SetStatusBarTexture(tex)
+        f.questBar:SetStatusBarTexture(tex)
+        f.mainBar:SetStatusBarTexture(tex)
+    end
 
-    local fontPath = STANDARD_TEXT_FONT
-    for _, fs in ipairs({ f.topLeft, f.topRight, f.barLeft, f.barCenter, f.barRight, f.bottomLeft, f.bottomRight }) do
-        fs:SetFont(fontPath, db.fontSize, db.fontOutline)
+    local fontKey = db.fontSize .. "|" .. tostring(db.fontOutline)
+    if f.appliedFont ~= fontKey then
+        f.appliedFont = fontKey
+        for _, fs in ipairs(f.texts) do
+            fs:SetFont(STANDARD_TEXT_FONT, db.fontSize, db.fontOutline)
+        end
     end
 
     local elapsed = math.max(1, GetTime() - (ns.session.sessionStart or GetTime()))
@@ -295,6 +320,10 @@ function TrackerBar:Refresh()
         f.restedBar:Hide()
         local data = GetSelectedFactionData()
         if not data then
+            -- Clear the text left over from the previous mode.
+            for _, fs in ipairs(f.texts) do fs:SetText("") end
+            f.topRight:SetText("Time this session: " .. FormatDuration(elapsed))
+            f.mainBar:SetValue(0)
             f.barCenter:SetText("No Reputation Faction Found")
             return
         end
@@ -398,7 +427,13 @@ function TrackerBar:OnInit()
 end
 
 function TrackerBar:OnEnable()
-    if RequestTimePlayed then RequestTimePlayed() end
+    -- OnEnable runs after every loading screen. Asking for /played each time
+    -- prints the "Total time played" lines to chat every time you zone, so it
+    -- is only asked once per game session; level-ups reset the timer below.
+    if RequestTimePlayed and not self.askedTimePlayed then
+        self.askedTimePlayed = true
+        RequestTimePlayed()
+    end
     lastXP = UnitXP("player") or 0
     local rep = GetSelectedFactionData()
     lastRep = rep and rep.currentStanding or 0
@@ -423,7 +458,19 @@ ns:RegisterEvent("TIME_PLAYED_MSG", function(_, totalTime, levelTime)
     timeThisLevel = levelTime or timeThisLevel
 end)
 
+-- A new level starts the "Time this level" clock from zero.
+ns:RegisterEvent("PLAYER_LEVEL_UP", function()
+    timeThisLevel = 0
+    questXPDirty = true
+end)
+
+-- The completed-quest XP total is recalculated after the quest log changes.
+ns:RegisterEvent("QUEST_LOG_UPDATE", function()
+    questXPDirty = true
+end)
+
 ns:RegisterEvent("PLAYER_XP_UPDATE", function()
+    questXPDirty = true
     local cur = UnitXP("player") or 0
     if lastXP and cur > lastXP then
         sessionXP = sessionXP + (cur - lastXP)

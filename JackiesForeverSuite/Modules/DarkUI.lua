@@ -1103,6 +1103,22 @@ function DarkUI:ApplyAll()
     self:ApplyActionBarText()
 end
 
+-- ApplyAll touches a lot of frames. Loading screens and every other addon's
+-- ADDON_LOADED ask for it, so requests that arrive close together are folded
+-- into one run half a second after the last request.
+local applyAllQueued = false
+local function QueueApplyAll()
+    if applyAllQueued then return end
+    applyAllQueued = true
+    C_Timer.After(0.5, function()
+        applyAllQueued = false
+        local db = ns:GetDB()
+        if db and db.darkUI and db.darkUI.enabled then
+            DarkUI:ApplyAll()
+        end
+    end)
+end
+
 function DarkUI:OnEnable()
     self:ApplyGryphons()
     self:ApplyClassColorFrame()
@@ -1117,7 +1133,12 @@ function DarkUI:OnEnable()
         DarkUI:ApplyTrackerBar()
     end)
     if IsDarkened() then
-        self:ApplyAll()
+        if self.enabledBefore then
+            QueueApplyAll()       -- a later loading screen: no need to do it all at once
+        else
+            self.enabledBefore = true
+            self:ApplyAll()
+        end
         -- Some addons make their minimap buttons a moment after login; catch those too.
         C_Timer.After(3, function()
             if IsDarkened() then
@@ -1158,6 +1179,6 @@ end)
 ns:RegisterEvent("ADDON_LOADED", function()
     local db = ns:GetDB()
     if db and db.darkUI and db.darkUI.enabled then
-        DarkUI:ApplyAll()
+        QueueApplyAll()
     end
 end)

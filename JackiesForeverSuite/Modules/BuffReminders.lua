@@ -10,13 +10,20 @@ local function GetCatalog(classFile)
     return (ns.buffCatalog and ns.buffCatalog[classFile]) or {}
 end
 
+-- Catalog entries looked up by name. Built once per class, so checking a buff
+-- is a table lookup instead of a walk through the whole list every time.
+local entryIndex = {}
+
 local function FindEntry(classFile, name)
-    for _, entry in ipairs(GetCatalog(classFile)) do
-        if entry.name == name then
-            return entry
+    local index = entryIndex[classFile]
+    if not index then
+        index = {}
+        for _, entry in ipairs(GetCatalog(classFile)) do
+            index[entry.name] = entry
         end
+        entryIndex[classFile] = index
     end
-    return nil
+    return index[name]
 end
 
 local function EnsureList(classFile)
@@ -316,10 +323,16 @@ function BuffReminders:OnEnable()
     self:UpdateState()
 end
 
+-- UNIT_AURA can fire many times in a row. The check runs once, a moment after
+-- the last one, instead of re-reading every aura each time.
+local auraUpdateQueued = false
 ns:RegisterEvent("UNIT_AURA", function(_, unit)
-    if unit == "player" then
+    if unit ~= "player" or auraUpdateQueued then return end
+    auraUpdateQueued = true
+    C_Timer.After(0.15, function()
+        auraUpdateQueued = false
         BuffReminders:UpdateState()
-    end
+    end)
 end)
 
 ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()

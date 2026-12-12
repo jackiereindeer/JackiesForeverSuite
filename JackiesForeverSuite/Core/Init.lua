@@ -16,16 +16,44 @@ function ns:RegisterEvent(event, callback)
     table.insert(listeners[event], callback)
 end
 
+-- Runs fn, and if it errors, reports the error the normal way (BugSack shows it)
+-- instead of letting it stop everything that runs after it. One broken module
+-- or event handler no longer takes the rest of the addon down with it.
+local function SafeRun(fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok then
+        local handler = geterrorhandler and geterrorhandler()
+        if handler then handler(err) end
+    end
+end
+
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     local list = listeners[event]
     if not list then return end
     for _, fn in ipairs(list) do
-        fn(event, ...)
+        SafeRun(fn, event, ...)
     end
 end)
 
+-- Modules are kept in the order they register (the .toc load order), so they
+-- always start up in the same order.
+local moduleOrder = {}
+
 function ns:RegisterModule(key, moduleTable)
+    if not ns.modules[key] then
+        moduleOrder[#moduleOrder + 1] = moduleTable
+    end
     ns.modules[key] = moduleTable
+end
+
+-- Calls a method (like OnInit) on every module, in order, with errors contained.
+local function CallOnModules(methodName)
+    for _, mod in ipairs(moduleOrder) do
+        local method = mod[methodName]
+        if method then
+            SafeRun(method, mod)
+        end
+    end
 end
 
 function ns:GetDB()
@@ -74,11 +102,7 @@ ns:RegisterEvent("ADDON_LOADED", function(_, loadedAddon)
     end
     ns.session = JackiesForeverSuiteDB._session
 
-    for _, mod in pairs(ns.modules) do
-        if mod.OnInit then
-            mod:OnInit()
-        end
-    end
+    CallOnModules("OnInit")
 end)
 
 ns:RegisterEvent("PLAYER_ENTERING_WORLD", function(_, isInitialLogin, isReloadingUi)
@@ -92,9 +116,5 @@ ns:RegisterEvent("PLAYER_ENTERING_WORLD", function(_, isInitialLogin, isReloadin
         ns.session.sessionStart = GetTime()
     end
 
-    for _, mod in pairs(ns.modules) do
-        if mod.OnEnable then
-            mod:OnEnable()
-        end
-    end
+    CallOnModules("OnEnable")
 end)

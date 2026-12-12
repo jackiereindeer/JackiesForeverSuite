@@ -56,8 +56,47 @@ function MacroMaker:GetMacroBody(spellName)
     return "#showtooltip\n/cast [@mouseover,help,nodead][] " .. spellName
 end
 
+-- Cuts text to at most maxBytes without slicing a multi-byte letter in half
+-- (non-English spell names), which would leave broken text.
+local function CutAtLetterEdge(text, maxBytes)
+    if #text <= maxBytes then return text end
+    local cut = maxBytes
+    while cut > 0 do
+        local nextByte = string.byte(text, cut + 1)
+        if nextByte and nextByte >= 128 and nextByte < 192 then
+            cut = cut - 1
+        else
+            break
+        end
+    end
+    return string.sub(text, 1, cut)
+end
+
 function MacroMaker:GetMacroName(spellName)
-    return string.sub(NAME_PREFIX .. spellName, 1, MAX_NAME_LENGTH)
+    return CutAtLetterEdge(NAME_PREFIX .. spellName, MAX_NAME_LENGTH)
+end
+
+-- Two long spell names can share their first 16 letters ("Greater Blessing of
+-- Kings" and "...of Might"), which would make them the same macro name. This
+-- finds the name to use: the plain one, or the plain one with a digit on the
+-- end. Returns the name and the index of an existing macro for this spell
+-- (0 if there is none yet), or nil if every candidate name is taken by other macros.
+local function PickMacroName(self, spellName)
+    local base = self:GetMacroName(spellName)
+    local short = CutAtLetterEdge(base, MAX_NAME_LENGTH - 1)
+    for n = 0, 9 do
+        local candidate = (n == 0) and base or (short .. n)
+        local index = GetMacroIndexByName and GetMacroIndexByName(candidate) or 0
+        if not index or index == 0 then
+            return candidate, 0
+        end
+        -- A macro with this name exists: it is ours if it casts this spell.
+        local body = GetMacroInfo and select(3, GetMacroInfo(index))
+        if not body or string.find(body, spellName, 1, true) then
+            return candidate, index
+        end
+    end
+    return nil
 end
 
 -- Opens Blizzard's macro window with the given macro selected.
@@ -90,11 +129,13 @@ function MacroMaker:CreateMouseoverMacro(spellName)
     end
 
     local db = ns:GetDB().macroMaker
-    local name = self:GetMacroName(spellName)
     local body = self:GetMacroBody(spellName)
     local maxAccount, maxCharacter = GetMacroLimits()
 
-    local index = GetMacroIndexByName and GetMacroIndexByName(name) or 0
+    local name, index = PickMacroName(self, spellName)
+    if not name then
+        return false, "Too many macros with similar names. Delete one that starts with " .. self:GetMacroName(spellName) .. "."
+    end
     local message
     if index and index > 0 then
         message = "Macro " .. name .. " already exists, using it."
