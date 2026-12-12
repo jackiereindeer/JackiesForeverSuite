@@ -68,6 +68,7 @@ local PAGES = {
     { nav = "Buff Reminders" },
     { nav = "Macros" },
     { nav = "Swing Timer" },
+    { nav = "DoT Calculator" },
 }
 
 ----------------------------------------------------------------------
@@ -1806,6 +1807,26 @@ local function BuildSettingsWindow()
         CreateSlider(p, "Glow at stacks", COL2, -364, 1, 3, 1,
             function() return db.sealTwister.glowThreshold end,
             function(v) db.sealTwister.glowThreshold = v; ApplySeal() end)
+    end
+
+    -- Page 8: DoT Calculator
+    do
+        local p = panels[8]
+        local function Apply() if ns.modules.DotCalculator then ns.modules.DotCalculator:Apply() end end
+
+        CreateSection(p, "DoT Calculator", 0)
+        CreateCheckbox(p, "Enable DoT Calculator", 0, -24,
+            function() return db.dotCalculator.enabled end,
+            function(v) db.dotCalculator.enabled = v; Apply() end)
+        CreateCheckbox(p, "Kill Skull Icon", COL2, -24,
+            function() return db.dotCalculator.showSkull end,
+            function(v) db.dotCalculator.showSkull = v; Apply() end)
+        CreateSlider(p, "Overlay opacity", 0, -64, 0.1, 1.0, 0.1,
+            function() return db.dotCalculator.opacity end,
+            function(v) db.dotCalculator.opacity = v; Apply() end)
+        CreateColorRow(p, 0, -120, "Overlay Color",
+            function() return db.dotCalculator.color end,
+            function(r, g, b) db.dotCalculator.color = { r = r, g = g, b = b }; Apply() end)
     end
 
     SelectTab(1)

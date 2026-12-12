@@ -79,6 +79,14 @@ ns.defaults = {
         glowThreshold = 3,      -- glow once this many Echoes are saved (1 to 3)
         redFlash = false,       -- red, faster pulse instead of the gold one
     },
+    dotCalculator = {
+        enabled = true,         -- shaded block on target and nameplate health bars
+        showSkull = true,       -- skull when the DoTs alone are enough to kill
+        opacity = 0.6,          -- 0.1 to 1.0
+        color = { r = 0.55, g = 0.15, b = 0.65 },
+        ticks = {},             -- learned: spellID -> damage per tick
+        intervals = {},         -- learned: spellID -> seconds between ticks
+    },
     castBar = {
         enabled = true,         -- our cast bar on, Blizzard's player cast bar off
         unlocked = false,       -- true = sample bar shown and draggable

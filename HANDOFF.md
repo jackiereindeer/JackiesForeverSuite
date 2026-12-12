@@ -1,6 +1,6 @@
 # JackiesForeverSuite - Handoff Document
 
-Updated 2026-12-12, end of session 8 (sessions 2 to 8 all happened on 2026-12-12). Session 8 added the Quest Items Sparkle option (section 5d). Read this fully before touching anything. Session 6 added the Seal Twister module (section 5b, committed). Session 7 rebuilt the Macros page and added the Cooldown Combo window (section 5c). Session 7 is committed locally, not pushed. `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini, never commit it.
+Updated 2026-12-12, end of session 8 (sessions 2 to 8 all happened on 2026-12-12). Session 8 added the Quest Items Sparkle option (section 5d) and the DoT Calculator (section 5e). Read this fully before touching anything. Session 6 added the Seal Twister module (section 5b, committed). Session 7 rebuilt the Macros page and added the Cooldown Combo window (section 5c). Session 7 is committed locally, not pushed. `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini, never commit it.
 
 ## 0. How to trust this document
 
@@ -26,7 +26,7 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 - Session 5: see section 3.
 - Session 6: the Seal Twister Echo icon row, written from a spec the user planned with a Gemini agent. See section 5b.
 - Session 7: Macros page rebuilt (8 macro types, rank flyout, Highest Rank button) and a Cooldown Combo pop-out window, from two Gemini-written specs. See section 5c.
-- Session 8 (this one): Quest Items Sparkle option on the QoL page, from a Gemini-written spec. See section 5d.
+- Session 8 (this one): Quest Items Sparkle option on the QoL page (section 5d) and the DoT Calculator module (section 5e), both from Gemini-written specs.
 
 Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, CastBar, FutureHooks (placeholder). The settings window opens with `/jfs` (advertised) or `/reindeer` (still works, deliberately no longer mentioned anywhere, see section 5). It refuses to open in combat but can always be closed.
 
@@ -148,6 +148,14 @@ Files: `Modules/QoL.lua` (`QoL:ApplyLootSparkle`), `ns.defaults.qol.lootSparkles
 - `graphicsOutlineMode` is deliberately not changed (it would override the player's graphics choice). If sparkles do not show, that is the first thing to try.
 - [user] After ticking the box, `/run print(GetCVar("outlineModeShowLootEffectWhenDisabled"))` printed `1`, so the CVar exists in this client. Whether sparkles actually appear on quest objects, and whether the restore on untick works, is not reported. Sparkles may need a full game restart, not just `/reload`.
 
+### 5e. DoT Calculator (session 8) [code, untested in game]
+Files: `Modules/DotCalculator.lua` (toc, after SealTwister), `ns.defaults.dotCalculator` in `Config.lua`, page 8 "DoT Calculator" in `UI.lua`. Spec came from Gemini. Helper command `/jfsdot` (not advertised; allowed in `tools/check-lua.js` as `SLASH_JFSDOT1`).
+- **Defaults:** `enabled = true`, `showSkull = true`, `opacity = 0.6`, `color = {r,g,b}` purple, `ticks = {}` and `intervals = {}` (learned, saved between sessions). Settings page: Enable, Kill Skull Icon, Overlay opacity slider, Overlay Color.
+- **Estimate:** aura data gives time left but not tick damage, so it is learned from the combat log. A separate frame listens to `COMBAT_LOG_EVENT_UNFILTERED` only while the module is enabled; it keeps `SPELL_PERIODIC_DAMAGE` from the player, saves non-crit tick damage per spellID, and the gap between ticks (0.9 to 6 s, rounded to 0.5) per spellID. Estimate = sum over `HARMFUL|PLAYER` auras of `tick * floor(remaining / interval + 0.5)` (default interval 3 s). A DoT that never ticked yet is not counted (estimate errs low). Stack count, haste and crits are not modeled.
+- **Drawing:** our own child frame on the health bar (Blizzard's bar is not edited). Shaded block ends at the current-health edge and reaches left by `min(dot, health)`, clamped to the bar. Skull = `Interface\Icons\INV_Misc_Bone_HumanSkull_01` texture shown when `dot >= health`, top right of the bar; never a raid marker. Target frame and enemy nameplates (`NAME_PLATE_UNIT_ADDED/REMOVED`, plates tracked by unit token).
+- **Safety:** every health, aura and combat log value goes through `ns:SafeValue`; each redraw is in `pcall`; anything unreadable hides the overlay. Redraws are event driven (`UNIT_HEALTH`, `UNIT_MAXHEALTH`, `UNIT_AURA`, `PLAYER_TARGET_CHANGED`, nameplate events, `PLAYER_REGEN_ENABLED`) folded into one 0.1 s timer. No `OnUpdate`. Overlay creation is deliberately not deferred in combat (it is an unprotected frame; deferring would leave pulled mobs bare).
+- **Frame names:** target bar path `TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer.HealthBar` is from Blizzard's `TargetFrame.xml` (Gethe mirror), with global `TargetFrameHealthBar` as fallback (DarkUI uses that global). **The nameplate health bar key is NOT confirmed for this client**: the code tries `UnitFrame.healthBar`, `UnitFrame.HealthBarsContainer.healthBar/HealthBar`, then scans for a StatusBar child. `/jfsdot` reports whether bars were found.
+
 ### Other design facts still in force
 See section 8 (decisions). Tunables in `DarkUI.lua` [code]: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `BAR_GAP_FRAMES` = MultiBarBottomLeft, MultiBarBottomRight, StanceBar, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`.
 
@@ -244,7 +252,7 @@ Core/Config.lua             ns.defaults
 Core/BuffCatalog.lua        per-class buff list (44 entries use a group)
 Core/UI.lua                 settings window, /jfs, /reindeer, login message, Blizzard options panel button
 Media/                      Poppins-Regular.ttf, Poppins-SemiBold.ttf, OFL.txt, RoundBar.tga (cast/swing bars), Round.tga (settings window corners)
-Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, CastBar, FutureHooks
+Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, CastBar, FutureHooks
 ```
 Repo root also holds `HANDOFF.md`, `LICENSE`, `Branding/`, `tools/`, `.gitignore`. Load order is the `.toc` order (Init, Config, BuffCatalog, UI, then modules as listed above).
 
@@ -287,7 +295,7 @@ Session 4 player frame geometry from `/run` readouts: `PlayerFrame_GetHealthBarC
 - Implied only: the action bar combat fix (user never reported the bars vanishing again).
 
 ### Untested in game (written, deployed, never confirmed) [untested]
-Session 8: section 5d beyond the CVar reading 1 (sparkles visible on quest objects, restore on untick, combat deferral, whether a full restart is needed).
+Session 8: all of section 5e (the module has never run: nameplate bar lookup, tick learning from the combat log, whether `COMBAT_LOG_EVENT_UNFILTERED` is readable or secret in this client, `HARMFUL|PLAYER` aura filter, block placement and clamping, skull, settings page). Also section 5d beyond the CVar reading 1 (sparkles visible on quest objects, restore on untick, combat deferral, whether a full restart is needed).
 Session 7: all of section 5c (rank flyout and whether ranks exist, Highest Rank button, Help/Harm and Named Target gating, Put on cursor, combo window rows and trash buttons, bag item list, GCD warning, button look).
 Session 6: Seal Twister on real Echo auras (the icon row itself was seen with `/jfsseal test`; the Settings page controls, glow threshold, red flash and the talent/spec gating were not reported on); `/jfsseal` buff list.
 Session 5: everything in section 7's "Changed" table; the chat background; footer text and bold font; XP bottom text drop; button hover glow; the last palette values exactly as listed (the user saw earlier iterations and the final one only through the stripe/detail request).
@@ -323,6 +331,7 @@ Observed in sessions [old unless marked]:
 
 ## 12. Next steps
 
+0b. **DoT Calculator:** the user restarts the game, lets a DoT tick, runs `/jfsdot` and reports the output (bars found, learned spells, estimate). If the nameplate bar is not found, get the real path with `/fstack` on a nameplate and fix `ResolvePlateBar`. If nothing is learned, check whether the combat log returns secret values (`/run print(issecretvalue and issecretvalue(select(2, CombatLogGetCurrentEventInfo())))` after a combat event).
 0a. **Macros:** the user /reloads and checks section 5c. If the rank flyout never shows, run a readout of `C_SpellBook.GetSpellBookItemInfo(...).subName` for a spell with ranks. If the GCD warning never fires, check `/run print(GetSpellBaseCooldown(<spellID>))`. If the item list is empty, check `C_Item.GetItemSpell`.
 0. **Seal Twister:** when the user reaches level 40 with the talent, run `/jfsseal` while an Echo is saved, send the real aura names, fix `ECHO_NAMES`, then check Require Talent on and off. Also check the spec index and spec API (`/run print(GetSpecialization and GetSpecialization())`). Commit when the user says so.
 1. User runs a full game restart if they have not since `Round.tga` was added, then `/reload`, then checks: the chat background goes black when Darkened Bars is on and returns when it is off; the settings footer; the XP text distance; the buttons' hover glow. They send screenshots.
