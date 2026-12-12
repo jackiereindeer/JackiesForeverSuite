@@ -1,14 +1,17 @@
 # JackiesForeverSuite - Handoff Document
 
-Updated 2026-12-12 (end of second session). Read this fully before touching anything. Nothing here has been run by the tooling: there is no way to run WoW from here, so everything marked "untested" is exactly that.
+Updated 2026-12-12 (end of third session; sessions 2 and 3 were both on 2026-12-12). Read this fully before touching anything. Nothing here has been run by the tooling: there is no way to run WoW from here, so everything marked "untested" is exactly that. "Confirmed" means the user said so or a screenshot showed it; the note says which.
 
 ---
 
 ## 1. Project / Goal Summary
 
-A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Forever"** client (`## Interface: 16001`). Lua only. The owner (Jackie, new to coding) started with a baseline addon from another AI that needed a lot of debugging and polish. Work so far: Dark UI polish, a rebuilt Buffs tab, a tracker bar restyle, and (this session) a full redesign of the `/reindeer` settings window plus more Dark UI coverage.
+A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Forever"** client (`## Interface: 16001`). Lua only. The owner (Jackie, new to coding) started with a baseline addon from another AI that needed a lot of debugging and polish.
+- Session 1: Dark UI polish, rebuilt Buffs tab, tracker bar restyle.
+- Session 2: full redesign of the settings window (Poppins font), more Dark UI coverage.
+- Session 3: fixed a combat taint bug that made the main action bar vanish in combat; stance button outline and position; two new modules (Mouseover Macros, Swing Timer reskin); buff reminders show one icon per missing buff and the Buffs tab enforces pick-one groups; `/jfs` command, combat lock on opening, login message; tracker font change; chat menu button icon.
 
-Modules (one file each in `Modules/`): QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, FutureHooks (placeholder only). Settings window opens with `/reindeer`.
+Modules (one file each in `Modules/`): QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker (new), SwingTimer (new), FutureHooks (placeholder only). Settings window opens with `/jfs` or `/reindeer`; it refuses to open in combat (prints "Jackie's Forever Suite can't be opened in combat.") but can always be closed.
 
 The client is a **modern retail-style engine** (`NineSlice`, `MainActionBar`, `MicroMenu`, `C_Spell`, `C_UnitAuras`, `ColorPickerFrame:SetupColorPickerAndShow`) with **Classic-era content** (Blessing of Might, PvP "Rank Points"). Expect modern frame names with older spells.
 
@@ -27,25 +30,33 @@ The client is a **modern retail-style engine** (`NineSlice`, `MainActionBar`, `M
 Other addons are installed next to it in the AddOns folder (for example `EasyExperienceBar`). They are readable and useful as references (copy a color, see how another addon does something).
 
 ### Git state
-Four local commits on `main`, **none pushed** (the user has not asked for a push):
+Five local commits on `main`, **none pushed** (the user has never asked for a push):
 ```
+a6be3a8 Fix action bar combat taint, add Mouseover Macros and Swing Timer modules   (session 3, all code)
 704397f Redesign settings window, add Poppins font, expand Dark UI
 33c901b Add session handoff notes
 d6637d7 Dark UI polish, Buffs tab rebuild, tracker bar restyle
 ac92444 Add files via upload
 ```
-This `HANDOFF.md` rewrite is uncommitted (the file was committed once in 33c901b; this version is newer). Do not commit or push unless the user says so. When they ask to commit, commit locally only; push only when they say push.
+All session 3 code is in `a6be3a8`. This session 3 update of `HANDOFF.md` was written after that commit and is **uncommitted**. Do not commit or push unless the user says so. When they say "push locally" or "commit" they mean a **local commit**; push to GitHub only when they explicitly say push to GitHub.
+
+PowerShell gotcha: `git commit -F - @'...'@` does not work (the here-string becomes a pathspec). Write the message to a file in the scratchpad and use `git commit -F <file>`.
 
 ### Deploy step (do after EVERY edit; WoW reads the Program Files copy)
 ```powershell
 $src='C:\Users\braej\Documents\JackiesForeverSuiteRepo\JackiesForeverSuite'; $dst='C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\JackiesForeverSuite'; robocopy $src $dst /E /XF CLAUDE.md NOTES.md /NJH /NJS /NP
 ```
-Robocopy exit code 1 means "files copied", not an error. The user then runs `/reload`. **Exception: new files (like the fonts in `Media/`) are only noticed when the game fully restarts.** If the settings window text is blank, that is the first thing to check.
+Robocopy exit code 1 means "files copied", not an error (the tool reports it as an error; ignore that). The user then runs `/reload`. **Exception: new files (fonts in `Media/`, new `.lua` files added to the `.toc`) are only noticed when the game fully restarts.** If the settings window text is blank, or a new module does nothing, that is the first thing to check. `MacroMaker.lua` and `SwingTimer.lua` have already been loaded by a restart (the user used both).
 
 ### Done and CONFIRMED working by the user
 - (From session 1) Dark UI on panels, action bars, micro menu, bags, gryphon toggle, buff reminder glow size, micro menu size.
 - Class color strip behind the player name: user saw it, asked for brighter, and said "it looks good" before that (shade now 0.85, brightness change not yet re-confirmed).
-- Quest XP layer on the tracker bar is no longer gray (confirmed gray was the bug; the new amber color has not been confirmed visually).
+- Quest XP layer on the tracker bar is no longer gray. The amber color shows in a session 3 screenshot of the tracker bar.
+- (Session 3) Settings window renders in Poppins with the sidebar layout (seen in a screenshot of the Buff Reminders page).
+- (Session 3) Stance/aura button outline: user said "it looks much better and persists" (persists through aura switching).
+- (Session 3) Swing timer dark reskin applies in game: user said the first (flat soft red) version "looks good, but something off", then asked for the textured crimson version (that version is untested).
+- (Session 3) Mouseover Macros page loads and its dropdown lists spells: the user saw Seals, Auras and Will of the Forsaken in it, which led to the range filter.
+- (Session 3, implied) The action bar combat fix: after it, the user moved straight on to other requests and never reported the bars vanishing again. They did not say "fixed" in words.
 
 ### Done but UNTESTED in game (written, deployed, never confirmed)
 Session 1 leftovers (still unconfirmed):
@@ -66,12 +77,28 @@ Session 2 (all deployed, none confirmed unless stated):
 - **Class Color Frames** toggle (`db.darkUI.classColorFrames`, default true, checkbox on the Dark UI page, right column, works whether Darkened Bars is on or off). Draws a solid class-colored strip (`CLASS_NAME_SHADE = 0.85`, `CLASS_NAME_HEIGHT = 14`) on `PlayerFrame.PlayerFrameContainer`, layer BACKGROUND sublevel -8, anchored above `PlayerFrame.healthbar` (fallback `PlayerFrameHealthBar`), so the gold frame art draws over its edges.
 - **Bar Color wheel extras** (`Core/UI.lua`, Dark UI page): a "CLASS COLORS" panel (one button per class) beside the Blizzard color wheel, plus a **Blackout** button just above the wheel's OK button (same width, height 18, 2px gap). The wheel window is made taller by `PICKER_EXTRA_HEIGHT = 28` while open and restored on hide. See section 3 for the click bug history. **The class buttons were fixed twice; the latest fix (panel is a child of `ColorPickerFrame`) has not been confirmed by the user.** The taller-window layout and blackout placement are also unconfirmed (the user's last screenshot showed the button covering the wheel bottom before the height change).
 
+Session 3 (all deployed; none confirmed unless listed in the CONFIRMED section above):
+- **Action bar combat taint fix** (`DarkUI.lua`, `TrackerBar.lua`). See section 3 "Edit Mode taint rule" for the cause and the rule.
+- **Stance bar raised 4px**: `"StanceBar"` added to `BAR_GAP_FRAMES`, so it gets the same `BAR_GAP_EXTRA = 4` lift as the two bottom MultiBars when Darkened Bars is on. Never commented on by the user.
+- **Stance button outline** (`ApplyStanceIcons`): confirmed (see above). Blizzard's `NormalTexture` is hidden (alpha 0) and our own copy of its atlas sits on OVERLAY sublevel 7.
+- **Mouseover Macros module** (`Modules/MacroMaker.lua`, settings page 7). Range filter (`C_Spell.SpellHasRange`) untested. Actually creating a macro, the cursor option, the macro window option (including selecting on the Character tab), the duplicate check, and the macro casting on a mouseover target are all untested.
+- **Buff reminders: one icon per missing buff**, in a row (`ICON_GAP = 6`), Shift+drag any icon moves the row. Untested.
+- **Buffs tab pick-one groups**: checking a buff unchecks the others in its `group`. Paladin blessings got `group = "blessing"`, Mage Dampen/Amplify Magic got `group = "magic"`. `BuffReminders:OnInit` cleans saved lists holding two of one group (keeps the first). Untested.
+- **`/jfs`**, combat lock on opening, login message ("Thanks for using Jackie's Forever Suite! Type /jfs to open the settings." on every fresh login, not on `/reload`; the user chose every login). Untested.
+- **Tracker bar font**: doubled 12 to 24 (user: way too big), then set to 15 (+25% over the original 12). Untested at 15.
+- **Swing timer**: textured crimson version and frame color following the Dark UI bar color are untested.
+- **Chat menu button** (bottom chat button): dark frame plus yellow bubble. Untested; the crop value is a guess.
+
 ### Removed / abandoned
 - **Chat window background darkening** was removed at the user's request (Blizzard's own chat settings control color and opacity). Blizzard fades chat opacity and the lock caused a solid-then-fading look.
 - **Black square behind bag icons**: dropped by the user ("honestly its fine"). Harmless leftover code in `ApplyBagButtons`.
 
+- **Stance icon trim** (session 3): cropping the stance icons with `SetTexCoord` made a "box within a box" and was removed.
+- **Flat square stance outline** (session 3, four `SetColorTexture` edges): user said it was not smooth and did not look natural. Replaced by the rounded atlas copy.
+- **Swing timer as a fully custom bar**: not built. The user's swing timer request became a reskin of Blizzard's bars. A custom bar driven by `PLAYER_SWING` is possible (section 4) if they ask for features Blizzard's bar lacks; what "better" means was never specified.
+
 ### Not touched at all
-QoL, WorldMap, WindowMover, FutureHooks modules have not been reviewed or debugged in either session. The user's original complaint was "things not working"; ask what is still broken there. (Their settings pages were restyled but the modules behind them were not changed.)
+QoL, WorldMap, WindowMover, FutureHooks modules have not been reviewed or debugged in any session, apart from WindowMover being identified as a taint source (section 6, not fixed). The user's original complaint was "things not working"; ask what is still broken there. (Their settings pages were restyled but the modules behind them were not changed.)
 
 ---
 
@@ -98,13 +125,25 @@ New in session 2:
 - **Camera zoom cap**: from memory, `cameraDistanceMaxZoomFactor` is capped at 2.6 in retail (default slider max 1.9); addons only set the CVar. Not verified in this client. A test was given to the user (`/console cameraDistanceMaxZoomFactor 4` then print the CVar); the result was not reported. Settings slider max is 2.6.
 - **Commit trailer**: end commit messages with the `Co-Authored-By` line given by the harness at the time. Commits so far used `Claude Opus 5.5` / `Claude Sonnet 5.5` per the then-current harness instruction.
 
+New in session 3:
+- **Edit Mode taint rule (cost a vanished main action bar).** Edit Mode replaces `SetPoint`, `SetScale`, `ClearAllPoints`, `SetShown`, `Hide` on its system frames (action bars, `StanceBar`, `MicroMenuContainer`, `MainStatusTrackingBarContainer`, the swing timer bars, etc.) with Lua overrides that also write Edit Mode bookkeeping (`SetSnappedToFrame`, `EditModeManagerFrame:OnEditModeSystemAnchorChanged`, `BreakSnappedFrames`). Calling those from addon code taints that bookkeeping. Later, Blizzard's `EditModeManagerFrame:UpdateBottomActionBarPositions` (fired e.g. by `PetActionBar:Update` in combat) runs tainted: it clears `MainActionBar`'s points, then `SetPointBase` is blocked, leaving the bar with no position (readout showed `IsVisible` true, alpha 1, `GetPoint` nothing). BugSack error: `[ADDON_ACTION_BLOCKED] AddOn 'JackiesForeverSuite' tried to call the protected function 'MainActionBar:SetPointBase()'`. **Rule: on Edit Mode frames, call the plain originals `frame.SetPointBase`, `frame.SetScaleBase`, `frame.SetShownBase` when they exist.** `DarkUI.lua` has `SafeSetPoint(frame, ...)` and `SafeSetScale(frame, scale)` (repeats Blizzard's offset rescale with plain functions). `TrackerBar.lua` hides the Blizzard XP bar with `SetShownBase` and only when the state changes (it used to call `SetShown` every second from the ticker). Plain texture/color calls (`SetVertexColor`, `SetAtlas`, `SetStatusBarTexture`, `SetAlpha` on regions) are safe.
+- **Reading BugSack errors directly**: errors are saved to `C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\54628131#1\SavedVariables\!BugGrabber.lua` on `/reload` or logout. Read that file (with full stack traces) instead of asking the user to copy errors. `/console taintLog 2` was tried; `Logs\taint.log` came out empty (0 bytes) in this client, so do not rely on it.
+- **Readouts before fixes.** Two guessed stance fixes in a row failed (icon trim; hiding Blizzard's frame). What worked: a `/run` that lists every region of a frame (`GetDebugName`, `GetAtlas() or GetTexture()`, `IsShown`, `GetDrawLayer`, `GetVertexColor`), then elimination (`SetAlpha(0)` on one texture and screenshot). Note a multi-return call in the middle of a `print(...)` argument list is cut to one value.
+- **Stance buttons** are Blizzard "small" action buttons: 30x30, `NormalTexture` atlas `UI-HUD-ActionBar-IconFrame-AddRow` sized 35x35 on OVERLAY, `IconMask` 45x45. Our generic outline (a 2px-larger copy on BACKGROUND -8) sat under the icon and made a double box. Final design: `StanceButton` is excluded from the generic outline in `ApplyNamedTextures`; `ApplyStanceIcons` hides Blizzard's `NormalTexture` (alpha 0) and draws our own copy of the same atlas on OVERLAY 7, tinted bar color times `ACTION_BAR_STRENGTH`. Blizzard was seen changing its own NormalTexture's vertex color after an aura switch, which is why our own texture is used.
+- **Swing timer = reskin of Blizzard's bars, not a custom bar.** Colors/textures only, no positioning (Edit Mode owns position and visibility). The user rejected the flat soft red as "too modern ... like Fortnite"; the current look uses WoW's `Interface\TargetingFrame\UI-StatusBar` texture in crimson. The frame follows the Dark UI bar color.
+- **Buff groups mean "pick one"**: a `group` in `BuffCatalog.lua` is a set the player can only keep one of themselves (auras, stances, own blessings, armors, forms, aspects, shields, presences, Dampen/Amplify). Only one per group can be checked. Buffs from other players count: the reminder checks buff names on the player, not the caster, so someone else's Blessing of Might (or Greater Blessing) hides a Might reminder. A different blessing from another paladin does not hide it (you can still add yours).
+- **Mouseover macro design**: body `#showtooltip` + `/cast [@mouseover,help,nodead][] <Spell>`; name `"@" .. spell` cut to 16 letters (the `@` avoids clashing with the user's own macros); icon `INV_MISC_QUESTIONMARK` (with `#showtooltip` shows the spell's icon). Spell list = learned, non-passive, `C_Spell.IsSpellHelpful` **and** `C_Spell.SpellHasRange` (drops self-only spells such as Seals, Auras, Will of the Forsaken; also drops ranged-less group spells like Prayer of Healing, accepted). User chose: Character/Account picker; "Put on cursor" (default) or "Open macros". Auto-placing on a bar slot was rejected (it would pick the slot). Out of combat only.
+- **Tracker font**: 15 (+25% of the original 12). Doubling to 24 was rejected. Migration via `layoutVersion` (now 4) in `TrackerBar:OnInit`.
+- **Login message on every fresh login** (user's choice), not after `/reload`.
+
 ---
 
 ## 4. Technical Context
 
 ### Stack
 - Lua 5.1 (WoW flavor), no libraries, no Ace3. Plain frames and events. No Lua interpreter available locally: **nothing can be syntax-checked outside the game.** Python is not installed (use PowerShell for scripted edits). `gh` CLI is not installed (use `Invoke-RestMethod` against the GitHub API).
-- Files are mostly CRLF; `BuffCatalog.lua` is LF. `Core/UI.lua` was rewritten this session and converted to CRLF.
+- Files are mostly CRLF; `BuffCatalog.lua`, `MacroMaker.lua`, `SwingTimer.lua` and `HANDOFF.md` are LF in the working copy (git warns it will convert them to CRLF; harmless).
+- The Gethe source mirror can be searched from PowerShell: fetch the tree once with `Invoke-RestMethod` (URL in section 3), filter `.tree` paths, then `Invoke-WebRequest` the raw files. `Blizzard_APIDocumentationGenerated/*Documentation.lua` lists modern API functions with arguments and returns. Old global functions (`CreateMacro`, `PickupMacro`, `PlaceAction`, `GetNumMacros`, `GetMacroIndexByName`) are **not** in those docs; verify them with a `/run print(FunctionName)` readout.
 
 ### File structure (`JackiesForeverSuite/`)
 ```
@@ -114,23 +153,27 @@ NOTES.md                    status checklist, mostly never filled in
 Core/Init.lua               ns, event bus, module registry, DB helpers
 Core/Config.lua             ns.defaults (all default settings)
 Core/BuffCatalog.lua        ns.buffCatalog (per-class buff list)
-Core/UI.lua                 /reindeer settings window (6 pages)
+Core/UI.lua                 settings window (8 pages), /jfs and /reindeer, login message
 Media/                      Poppins-Regular.ttf, Poppins-SemiBold.ttf, OFL.txt
 Modules/QoL.lua WorldMap.lua TrackerBar.lua DarkUI.lua
-        WindowMover.lua BuffReminders.lua FutureHooks.lua
+        WindowMover.lua BuffReminders.lua MacroMaker.lua SwingTimer.lua FutureHooks.lua
 ```
-TOC load order: Init, Config, BuffCatalog, UI, then modules. (Check the `.toc` if adding files; `Media/` files are not listed there, fonts are referenced by path.)
+TOC load order: Init, Config, BuffCatalog, UI, then QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, FutureHooks. (Check the `.toc` if adding files; `Media/` files are not listed there, fonts are referenced by path.) `Config.lua` still has an unused `future = { swingTimerPlaceholder, sealTwistPlaceholder }` table.
 
 ### Architecture
 - `local addonName, ns = ...` in every file. `ns:RegisterEvent(event, fn)`; `ns:RegisterModule(key, table)` (calls `OnInit` on `ADDON_LOADED` after defaults merge, `OnEnable` on `PLAYER_ENTERING_WORLD`); `ns:GetDB()` returns `JackiesForeverSuiteDB`; `ns:IsCombatLocked()`, `ns:SafeValue(v)`, `ns:Print(msg)`.
 
-### Settings window (`Core/UI.lua`, rewritten this session)
+### Settings window (`Core/UI.lua`, rewritten in session 2, pages 7-8 added in session 3)
 - Constants at top: `WINDOW_W, WINDOW_H = 860, 540`, `SIDEBAR_W = 180`, `CONTENT_X`, `PAGE_W`, `COL2 = 320` (x of the right-hand column on a page). Color table `C` (bg, sidebar, border, surface, hover, text, muted, dim, onAccent, accent). Fonts created with `CreateFont`: `JFS_FontBody` (12), `JFS_FontSmall` (11), `JFS_FontSection` (SemiBold 10, accent), `JFS_FontClose`, `JFS_FontTitle` (SemiBold 19), `JFS_FontBrand` (SemiBold 16). `MEDIA = "Interface\\AddOns\\" .. addonName .. "\\Media\\"`.
-- `PAGES` table (nav label + description) drives the sidebar and page header: 1 Quality of Life, 2 World Map, 3 Tracker Bar, 4 Dark UI, 5 Windows, 6 Buff Reminders. `panels[1..6]`.
+- `PAGES` table (nav label + description) drives the sidebar and page header: 1 Quality of Life, 2 World Map, 3 Tracker Bar, 4 Dark UI, 5 Windows, 6 Buff Reminders, 7 Mouseover Macros, 8 Swing Timer. `panels[1..8]`. Nav buttons stack at `y = -86 - (i-1)*34`; there is room for roughly 3 more before reaching the Reload UI button.
+- `ns:ToggleSettings()`: closes if open; refuses to open in combat (prints a message); otherwise builds and shows. Slash: `SLASH_JACKIESFOREVERSUITE1 = "/reindeer"`, `SLASH_JACKIESFOREVERSUITE2 = "/jfs"`. Sidebar footer reads "/jfs  or  /reindeer". Login message is a `PLAYER_ENTERING_WORLD` handler (only when `isInitialLogin`) at the bottom of `UI.lua`.
 - Helpers (page content coordinates are relative to the page panel, x/y from top-left, y negative): `AddBox(frame, fill, border)`, `Text(parent, font, x, y, str)`, `CreateSection(parent, label, y)`, `CreateCheckbox(parent, label, x, y, getter, setter)`, `CreateButton(parent, text, x, y, w, h, onClick)`, `CreateSegmented(parent, label, x, y, options, getter, setter, segW)`, `CreateSlider(parent, label, x, y, min, max, step, getter, setter, width)`, `CreateInput(parent, x, y, w, placeholder)`, `CreateNavButton`, `SelectTab`.
 - Frame name `JackiesForeverSuiteFrame` is in `UISpecialFrames` (Escape closes it). Reload UI button is at the bottom of the sidebar.
 - Dark UI page: "Darkened Bars" checkbox, swatch + "Bar Color" button + hex input, then Unit Frames (flat bars, class portraits, **Class Color Frames** in the right column) and Action Bars sections. The class color panel and Blackout button live inside the Bar Color click handler's setup (`BuildPresets`, `ApplyPresetColor`, `OpenBarColorPicker`, `PICKER_EXTRA_HEIGHT`).
-- Buffs page: 3-column grid, each row = checkbox, 18px spell icon (`C_Spell.GetSpellInfo(name).iconID`, question-mark fallback, `SetTexCoord(0.08, 0.92, ...)`, black 1px edge), name; custom buffs listed with inline `|T...|t` icons; Enter in the input adds a buff.
+- Dark UI page: its local `ApplyAll()` calls `DarkUI:ApplyAll()` **and** `SwingTimer:Apply()`, so every color change (wheel, hex, class buttons, Blackout, Darkened Bars toggle) also recolors the swing timer frame.
+- Buffs page: 3-column grid, each row = checkbox, 18px spell icon (`C_Spell.GetSpellInfo(name).iconID`, question-mark fallback, `SetTexCoord(0.08, 0.92, ...)`, black 1px edge), name; custom buffs listed with inline `|T...|t` icons; Enter in the input adds a buff. Each checkbox setter calls `RefreshAll()` (forward-declared local) so a buff unchecked by its group visibly clears.
+- Mouseover Macros page (7): custom flat dropdown built inline (`DROP_W = 300`, `ROW_H = 24`, `VISIBLE_ROWS = 10`, mouse wheel scrolls, list frame level +20 with `EnableMouse` so clicks don't fall through); segmented "Save as" (Character `true` / Account `false`) and "After creating" (`"cursor"` / `"window"`); "Generate Mouseover Macro" button; status line; preview of the macro text. The spell list is re-read from the spellbook on every `OnShow`.
+- Swing Timer page (8): one checkbox (`db.swingTimer.darkStyle`) and a note that position/visibility are Blizzard Edit Mode settings.
 
 ### Constraints (from `CLAUDE.md`, must be respected)
 1. Do not invent WoW API functions, events, or frame methods; if unsure, say so and verify (fstack/`/run` readout, or read Blizzard's source from the mirror above).
@@ -151,14 +194,22 @@ Session 2 additions:
 - Player frame: `PlayerFrame.PlayerFrameContent.PlayerFrameContentMain` (children `ManaBarArea`, `HitIndicator`, `PlayerName`, contextual), `PlayerFrame.PlayerFrameContainer.FrameTexture`. `PlayerName` is the clear box the class strip sits behind. (`ManaBarArea` is wider than the visible bar: do not size to it.)
 - Color picker structure (from Blizzard source): `ColorPickerFrame.Content.ColorPicker` (wheel, has `SetColorRGB`), `.Content.HexBox`, `.Content.ColorSwatchCurrent/Original`, `ColorPickerFrame.Footer.OkayButton/CancelButton`.
 
+Session 3 additions (readouts in game unless marked "source"):
+- `MainActionBar.visibility` is `nil` (no Edit Mode visibility rule on the main bar in this client).
+- `StanceBar:GetPoint(1)` = `BOTTOMLEFT, MainActionBar, BOTTOMLEFT, 30, ~98`, `IsInDefaultPosition()` true. It sits above the MultiBars, which our bar gap lifts.
+- `StanceButton1` regions: `Icon` (BACKGROUND), `IconMask`, `SlotBackground` (shown, vertex alpha 0), `SlotArt` (hidden), `NormalTexture` (atlas `UI-HUD-ActionBar-IconFrame-AddRow`, 35x35, OVERLAY), `PushedTexture` (`...-AddRow-Down`), `HighlightTexture`, `CheckedTexture`, `Border`, `Flash`, `NewActionTexture`, `SpellHighlightTexture` (`UI-HUD-ActionBar-IconFrame-Mouseover`). Button is 30x30. `StanceBar` and the button's child frames have no visible textures.
+- Chat buttons: `ChatFrameChannelButton` normal = atlas `chatframe-button-up` (ARTWORK), highlight `chatframe-button-highlight`; its speaker icon is separate (source: atlas `chatframe-button-icon-voicechat`, set via `AddStateAtlas`). `ChatFrameMenuButton` normal = file ID `130949`, highlight `130757`: one picture with the bubble painted in (source: `Interface\ChatFrame\UI-ChatIcon-Chat-Up/Down`, a `DropdownButton`).
+- Swing timer (source `Interface/AddOns/Blizzard_SwingTimer`, confirmed present in game): frames `SwingTimerMainHandFrame`, `SwingTimerOffHandFrame`, `SwingTimerRangedFrame` (Edit Mode managed, `BottomManagedFrameTemplate`), each with `.Background` (atlas `ui-swingtimerbar-background`), `.Border` (`ui-swingtimerbar-frame`), `.StatusBar` (with `.Pip`, `.TypeLabel`, `.TimeLabel`), `.barTexture` (atlas name of the fill). CVar `showSwingTimer` = 1. Event `PLAYER_SWING` gives `(swingDuration, swingType)`; addons can register it and the values are **not** secret (read 3.8 / 0 / `issecretvalue` false). `Enum.PlayerSwingType`: MainHand 0, OffHand 1, Ranged 2. The TOC says `AllowLoadGameType: camelot`, so this client is the "camelot" game type (`Blizzard_EditMode/Camelot/` exists in source).
+- Macro APIs present in game (readout printed functions): `CreateMacro`, `PickupMacro`, `PlaceAction`, `GetNumMacros`, `C_Spell.IsSpellHelpful`, `C_SpellBook.GetNumSpellBookSkillLines`. `GetMacroIndexByName` was not checked (code guards it). Macro window (source): `ShowMacroFrame()`, `MacroFrame:ChangeTab(2)` for character macros, `MacroFrame:SelectMacro(index, true)` where character index = macro index minus `Constants.MacroConsts.MAX_ACCOUNT_MACROS`.
+
 ---
 
 ## 5. Critical Code & Artifacts
 
 ### Defaults (`Core/Config.lua`, relevant parts)
 ```lua
-tracker = { enabled = true, mode = "XP", locked = false, layoutVersion = 2,
-    width = 640, height = 30, fontSize = 22, fontOutline = "OUTLINE", texture = "Flat",
+tracker = { enabled = true, mode = "XP", locked = false, layoutVersion = 4,
+    width = 640, height = 30, fontSize = 15, fontOutline = "OUTLINE", texture = "Flat",
     hideBlizzardXP = true, autoHideMaxXP = false, autoSwitchMaxLevel = false,
     selectedFaction = "", point = "BOTTOM", relPoint = "BOTTOM", x = 0, y = 45 },
 darkUI = { enabled = true, color = { r = 0.18, g = 0.18, b = 0.22 },
@@ -166,10 +217,22 @@ darkUI = { enabled = true, color = { r = 0.18, g = 0.18, b = 0.22 },
     hideGryphons = false, classColorFrames = true },
 buffReminders = { enabled = true, iconSize = 44, point = "CENTER", relPoint = "CENTER",
     x = 0, y = 120, classBuffs = {} },
+swingTimer = { darkStyle = true },
+macroMaker = { perCharacter = true, afterCreate = "cursor" },   -- "cursor" or "window"
 ```
+The user's own saved values differ from the defaults: tracker `width = 900`, `height = 40` (font becomes 15 through the version 4 migration). Saved variables file: `...\_forever_\WTF\Account\54628131#1\SavedVariables\JackiesForeverSuite.lua` (readable; only rewritten on `/reload` or logout).
 
 ### `Modules/DarkUI.lua` key tunables
-`ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `MICRO_SIZE_BOOST 1.2`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`. Public methods: `ApplyAll`, `ApplyNamedTextures`, `ApplyMicroButtons/Scale/Align`, `ApplyBarGap`, `ApplyBagButtons`, `ApplyBuffBorders`, `ApplyGryphons`, `ApplyChat` (tabs, edit box, side buttons only), `ApplyMinimapExtras` (header, mail icon, day/night dial, LibDBIcon rings), `ApplyClassColorFrame`, `ApplyFlatBars`, `ApplyClassPortraits`, `ApplyActionBarText`. `ApplyAll` runs even when Darkened Bars is off (to restore). `OnEnable` also calls `ApplyClassColorFrame` immediately and after 1s, and re-applies chat/minimap extras after 3s.
+`ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `BAR_GAP_FRAMES = { "MultiBarBottomLeft", "MultiBarBottomRight", "StanceBar" }`, `MICRO_SIZE_BOOST 1.2`, `STANCE_BORDER_GROW 0` (px per side added to the stance outline), `CHAT_MENU_ICON_CROP 0.22` (edge trim of the chat menu bubble, a guess), `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`. Helpers near the top: `SafeSetPoint`, `SafeSetScale` (see the Edit Mode taint rule). Public methods: `ApplyAll`, `ApplyNamedTextures` (skips the generic outline for `StanceButton`), `ApplyMicroButtons/Scale/Align`, `ApplyBarGap`, `ApplyBagButtons`, `ApplyBuffBorders`, `ApplyStanceIcons` (new), `ApplyGryphons`, `ApplyChat` (tabs, edit box, side buttons; calls local `ApplyChatMenuButton`, which swaps the menu button to `chatframe-button-up/down` atlases plus an untinted cropped copy of its original picture as the icon, and restores the original textures when off), `ApplyMinimapExtras` (header, mail icon, day/night dial, LibDBIcon rings), `ApplyClassColorFrame`, `ApplyFlatBars`, `ApplyClassPortraits`, `ApplyActionBarText`. `ApplyAll` runs even when Darkened Bars is off (to restore). `OnEnable` also calls `ApplyClassColorFrame` immediately and after 1s, and re-applies chat/minimap extras after 3s.
+
+### `Modules/SwingTimer.lua` (new)
+`BAR_TEX = "Interface\\TargetingFrame\\UI-StatusBar"`, `BAR_BACKGROUND = { 0.03, 0.03, 0.04, 0.92 }`, `BAR_FILL = { 0.68, 0.16, 0.16, 1 }` (crimson), `BAR_BORDER = { 0.10, 0.10, 0.12, 1 }` (only used when Darkened Bars is off; otherwise the frame uses `db.darkUI.color`). `StyleBar(frame, on)`: background `SetColorTexture`, border `SetVertexColor`, fill `SetStatusBarTexture` then `SetStatusBarColor` (order matters), re-anchors `.Pip`; off restores `ui-swingtimerbar-background`, white border, `frame.barTexture`. `SwingTimer:Apply()` runs on `OnEnable`, on `ADDON_LOADED` of `Blizzard_SwingTimer`, and from the Dark UI and Swing Timer pages.
+
+### `Modules/MacroMaker.lua` (new)
+`MAX_NAME_LENGTH 16`, `NAME_PREFIX "@"`, `AUTO_ICON "INV_MISC_QUESTIONMARK"`. `GetHelpfulSpells()` walks `C_SpellBook` skill lines (skips `shouldHide` and `offSpecID` lines), `Enum.SpellBookSpellBank.Player`, keeps `itemType == Enum.SpellBookItemType.Spell`, not passive, helpful and ranged, de-duplicated by name, sorted. `CreateMouseoverMacro(spellName)` returns `ok, message`: refuses in combat, reuses an existing macro of the same name (`GetMacroIndexByName`, guarded), checks slot limits (`Constants.MacroConsts` with 120/18 fallbacks), `CreateMacro(name, icon, body, perCharacter or nil)`, then `PickupMacro(index)` or opens the macro window on it.
+
+### `Modules/BuffReminders.lua`
+`GetMissingBuffs()` returns every missing watched buff in list order, at most one per group, skipping unlearned spells. One `SecureActionButtonTemplate` button per missing buff (`JackiesForeverSuiteBuffReminder1..n`, made on demand), children of an invisible anchor frame at the saved position, laid out in a centered row (`ICON_GAP 6`). Shift+drag any icon moves the anchor and saves it. `UpdateState` is deferred to `PLAYER_REGEN_ENABLED` in combat (secure buttons). `SetWatched` removes other members of the same group when checking one; `OnInit` cleans saved lists.
 
 ### `Modules/TrackerBar.lua`
 ```lua
@@ -179,14 +242,26 @@ local XP_COLORS = {
     quest  = { 1.00, 0.589, 0.00, 1 },     -- amber, EasyExperienceBar default #FF9600
 }
 ```
-Layers back to front: restedBar, questBar, mainBar. In XP mode `Refresh` re-sets quest and rested colors every refresh (see decision about `SetStatusBarTexture`). Bottom-right text: `"|cffFF9600Completed: %.1f%%|r - |cff73BFFFRested: %.1f%%|r"`. The tracker bar's own text still uses `STANDARD_TEXT_FONT`, not Poppins.
+Layers back to front: restedBar, questBar, mainBar. In XP mode `Refresh` re-sets quest and rested colors every refresh (see decision about `SetStatusBarTexture`). Bottom-right text: `"|cffFF9600Completed: %.1f%%|r - |cff73BFFFRested: %.1f%%|r"`. The tracker bar's own text still uses `STANDARD_TEXT_FONT`, not Poppins. `Refresh` runs every second from a ticker; the Blizzard XP bar is hidden with `SetShownBase` only when its state differs. `OnInit` migrations: version <2 doubles font and enlarges the bar; version <3 (never doubled) sets font x1.25; version 3 (doubled to 24) sets font to half x1.25 = 15; both end at version 4.
 
 ---
 
 ## 6. Open Issues / Bugs / TODOs
 
 ### Verify first (all untested)
-1. Full game **restart** (new font files), then `/reindeer`: text visible in Poppins, long labels fit, buff names do not truncate badly, all 6 pages render, no BugSack errors. Compare to the user's earlier screenshot (Arial Narrow version) which looked right structurally.
+Session 3 items, most recent first:
+1. Main action bar stays put through several fights, including with a pet bar update; read `!BugGrabber.lua` for any new `ADDON_ACTION_BLOCKED` naming JackiesForeverSuite.
+2. Swing timer crimson textured look (user's taste call), and its frame recoloring live with the color wheel.
+3. Chat menu button: dark frame, yellow bubble, menu still opens on click; crop may need "more"/"less" (`CHAT_MENU_ICON_CROP`).
+4. Mouseover Macros end to end: list no longer has Seals/Auras; create with cursor; create with macro window (Character tab selection); duplicate click reuses; macro heals a moused-over party member.
+5. Buff reminders: two missing buffs show two icons; each icon casts its buff; Shift+drag moves the row and survives `/reload`; a buff from another player hides the icon (after combat).
+6. Buffs tab: checking Wisdom unchecks Might; checking a second aura unchecks the first.
+7. `/jfs` opens/closes; blocked in combat with the message; closing works in combat; login message appears on a fresh login.
+8. Tracker bar text at 15; no overlap of the long center text with the left text.
+9. Stance bar 4px higher sits evenly above the MultiBars.
+
+Older, still unverified:
+1. Full `/jfs` window check: long labels fit, buff names do not truncate badly, all 8 pages render. (Poppins itself is confirmed rendering.)
 2. Class color buttons in the Bar Color wheel: clicking Hunter must turn bars green and keep the wheel open; Cancel restores the starting color; OK keeps it.
 3. Blackout button position and the wheel window growth (`PICKER_EXTRA_HEIGHT`): does the button clear the wheel, does the window grow the way assumed (wheel pinned top, footer pinned bottom)? If not, ask for a screenshot.
 4. Mail icon look, day/night dial, chat tabs, chat edit box, chat side buttons, zone header, LibDBIcon rings (user may find some pieces still bright; needs `/fstack` for those).
@@ -194,23 +269,28 @@ Layers back to front: restedBar, questBar, mainBar. In XP mode `Refresh` re-sets
 6. All session 1 untested items (Buffs logic, Darkened Bars toggle, micro alignment, buff outlines, tracker 22pt font, quest header).
 
 ### Known / suspected problems
+- **WindowMover taint (flagged to the user twice, NOT fixed, waiting for their go-ahead):** `Modules/WindowMover.lua` `ApplyNoAutoClose` writes `UIPanelWindows[name].allowOtherPanels = 1` (default `noAutoClose = true`). Writing into Blizzard's `UIPanelWindows` table taints the panel manager. Likely cause of old BugGrabber errors where opening Edit Mode from a menu went through `ShowUIPanel` tainted: `ADDON_ACTION_FORBIDDEN ... 'ClearTarget()'` and `CompactUnitFrame.lua:698: attempt to compare local 'oldR' (a secret number value, while execution tainted by 'JackiesForeverSuite')`. Other older errors in that file (`StanceButton1:SetShown()` blocked, `ActionButton.lua:891 SetCooldown` secret values, `Blizzard_GamepadActionBars ActionBarButton.lua:965`) were most likely from the Edit Mode taint that is now fixed; re-check the file after the user plays.
 - Settings window dimensions assumed to fit text at the new Poppins sizes; untested.
 - Day/night dial, mail icon (`MiniMapMailIcon` global), chat edit box end pieces, chat tab pieces other than Middle/ActiveMiddle are by Blizzard naming convention; the code skips missing ones.
 - Reagent bag outline (once reported missing), bag black squares (dropped), other Objective Tracker section headers likely still bright, debuff borders not darkened.
 - Default bar color `#2E2E38` vs true black: the user keeps choosing black; unresolved whether the default should change.
-- Buff reminder shows only the first missing buff (idea: one icon per missing buff).
+- (Fixed in session 3) Buff reminder showed only the first missing buff. Now one icon per missing buff.
+- Buffs from a different class that do a similar job under another name do not count unless added to an entry's `alt` list.
+- The stance active-aura highlight (`CheckedTexture`, Blizzard's mouseover-style atlas) was left untouched on purpose; the user has not complained since the outline fix.
 - Catalog spell names are English guesses; "learned" test relies on `C_Spell.GetSpellInfo(name)` returning nil when unknown (unverified in this client).
 - Rogue has no catalog (poisons are weapon enchants).
-- Ideas offered, not done: class color strip on target/focus frames; one icon per missing buff; push to GitHub.
+- Ideas offered, not done: class color strip on target/focus frames; push to GitHub; a custom swing timer with extra features; a separate stance-bar-only lift constant if 4px is not enough.
+- Macro names are cut to 16 letters by assumption (retail limit); not verified in this client.
 - `ApplyAll` on every `ADDON_LOADED` is wasteful but harmless.
 - QoL, WorldMap, WindowMover never reviewed.
 - Tracker bar text uses Blizzard's standard font, not Poppins (not requested).
 
 ### Next concrete steps
-1. Ask the user to fully restart WoW, `/reindeer`, and report BugSack errors and screenshots.
+1. Ask the user to `/reload` (a restart is not needed for session 3 code; both new files are already loaded), test the "Verify first" items, and send screenshots. Read `!BugGrabber.lua` yourself for errors.
 2. Fix reported issues one at a time (see workflow in section 8).
-3. Ask which broken things remain in QoL / WorldMap / WindowMover / tracker modes (REP, HONOR, RANK).
-4. Commit locally when asked; push to GitHub only when told to.
+3. Offer the WindowMover taint fix (needs the user's OK).
+4. Ask which broken things remain in QoL / WorldMap / WindowMover / tracker modes (REP, HONOR, RANK).
+5. Commit locally when asked; push to GitHub only when told to.
 
 ---
 
@@ -232,7 +312,13 @@ Session-specific:
 - The user dictates visual requests loosely ("thicker", "goofy", "weird rectangle", "piss yellow", "matte"), and sends `/fstack` screenshots. Interpret, state the interpretation, and expose a one-line constant they can ask to nudge ("brighter", "taller", "more").
 - **They get frustrated when a fix does not address what they actually saw** ("you're not listening"): when a repeated report says something still fails, stop theorizing, read the real source or ask for a readout, then state the actual cause. Do not guess at Blizzard behavior twice.
 - Ask before downloading things (the Poppins download was explained and approved first, including the legal question). Explain legality plainly.
-- **No pushing to GitHub until they say so.** Local commits only when asked. They asked to commit everything locally at the end of session 2 (done, `704397f`).
+- **No pushing to GitHub until they say so.** Local commits only when asked. They asked to commit everything locally at the end of session 2 (done, `704397f`) and session 3 (they said "push locally to git", meaning a local commit; done, `a6be3a8`).
+- (Session 3) When they ask "is this possible?" they want the answer and the risks **before** any code ("tell me if its possible first before coding or doing anything"). Verify APIs in Blizzard's source or with a `/run print(...)` readout, then present it. A table of steps with a "verified?" column worked well.
+- (Session 3) When they are unsure between options ("idk", "im not sure on that one"), pick a recommendation, say why in one or two sentences, and build it; or build a small picker if they explicitly ask for an option. They are fine with you deciding.
+- (Session 3) Vague visual feedback ("looks too modern, like Fortnite", "not smooth and clean", "box within a box", "looks silly") means: state your interpretation in one line, change one thing, and expose the constant that controls it. After two wrong guesses in a row, stop and ask for a region readout; propose the new plan and get a "yes" before building it (they answered "yeah do that pls").
+- (Session 3) Their wording "double the default" / "25%" was relative to what they saw on screen, not to the code default. Check their saved variables before changing a default.
+- (Session 3) They may interrupt a task with a new one ("the text is way too big ... fix"). Do the interruption, then say you are returning to the original task and finish it.
+- (Session 3) They like being told plainly when something already works ("it already works that way, no change needed").
 - Always deploy to the in-game folder after edits so the user only has to `/reload` (and fully restart after new files).
 - WoW: Forever client facts the user supplied: addons load from `...\World of Warcraft\_forever_\Interface\AddOns`; they play a Paladin (level 36 in screenshots), BugSack and EasyExperienceBar are installed.
 - Model guidance already given: Sonnet 5.5 at Medium effort for coding; Opus only for a bug Sonnet fails twice; Haiku for prompt drafting. Fresh chat per bug, send exact error text, keep `CLAUDE.md` short.
@@ -242,9 +328,10 @@ Session-specific:
 ## 8. What the new Claude should do first
 
 1. Read `CLAUDE.md` in `JackiesForeverSuiteRepo\JackiesForeverSuite\` and this file. Do not re-debate the decisions in section 3.
-2. Run the robocopy deploy (section 2) to confirm the in-game copy matches the repo; it is safe to repeat.
-3. Tell the user, in a few lines, what is written but untested (section 2 and section 6 "Verify first") and ask them to **fully restart WoW**, open `/reindeer`, and report BugSack errors, plus whether the class color buttons in the Bar Color wheel now work.
-4. Work only from `/fstack` screenshots, `/run print(...)` readouts, or Blizzard's real source (Gethe mirror) for any new frame or API behavior. Never guess frame names or API behavior.
-5. Fix one reported issue at a time: edit in the repo, deploy, give a short summary with "what to check" and assumptions, then wait.
-6. Do not commit or push until the user asks. Commit locally only unless they say push.
-7. End the turn by offering 2-3 next directions.
+2. Run the robocopy deploy (section 2) to confirm the in-game copy matches the repo; it is safe to repeat. (At the end of session 3 the in-game copy matched `a6be3a8`.)
+3. Read `!BugGrabber.lua` (path in section 3) for any errors since the last session.
+4. Tell the user, in a few lines, what is written but untested (section 6 "Verify first", session 3 list first) and ask them to `/reload`, test, and send screenshots.
+5. Work only from `/fstack` screenshots, `/run print(...)` readouts, saved-variable/BugGrabber files, or Blizzard's real source (Gethe mirror) for any new frame or API behavior. Never guess frame names or API behavior. Never call Edit Mode overrides (`SetPoint`, `SetScale`, `SetShown`...) on Blizzard system frames: use the `*Base` versions.
+6. Fix one reported issue at a time: edit in the repo, deploy, give a short summary with "what to check" and assumptions, then wait.
+7. Do not commit or push until the user asks. Commit locally only unless they say push to GitHub.
+8. End the turn by offering 2-3 next directions.
