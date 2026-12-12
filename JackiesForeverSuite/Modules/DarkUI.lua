@@ -721,10 +721,58 @@ local function ApplyChatMenuButton(on)
     end
 end
 
+-- Chat window background: while "Darkened Bars" is on, every chat window gets the
+-- same setting you would pick by hand in Blizzard's chat settings (Background
+-- Color black, Background Opacity full). Blizzard's own functions are used, so
+-- the setting is saved the normal way and the chat fade still works. The
+-- window's earlier color and opacity are remembered and put back when
+-- "Darkened Bars" is turned off (unless you changed them yourself in between).
+local CHAT_BG_ALPHA = 1       -- 1 = solid black; lower is more see-through
+
+local function IsChatBlack(id)
+    local _, _, r, g, b, a = FCF_GetChatWindowInfo(id)
+    return r and r < 0.01 and g < 0.01 and b < 0.01 and a >= 0.99
+end
+
+function DarkUI:ApplyChatBackground()
+    if not (FCF_SetWindowColor and FCF_SetWindowAlpha and FCF_GetChatWindowInfo) then return end
+    local db = ns:GetDB().darkUI
+    db.chatBackup = db.chatBackup or {}
+    local on = IsDarkened()
+
+    for id = 1, (NUM_CHAT_WINDOWS or 10) do
+        local frame = _G["ChatFrame" .. id]
+        local name, _, r, g, b, a = FCF_GetChatWindowInfo(id)
+        if frame and name and r then
+            if on then
+                if not IsChatBlack(id) then
+                    -- Remember the original look once, before it is replaced.
+                    if not db.chatBackup[id] then
+                        db.chatBackup[id] = { r = r, g = g, b = b, a = a }
+                    end
+                    pcall(FCF_SetWindowColor, frame, 0, 0, 0)
+                    pcall(FCF_SetWindowAlpha, frame, CHAT_BG_ALPHA)
+                end
+            else
+                local saved = db.chatBackup[id]
+                if saved then
+                    -- Only undo our own change; leave it if you set something else.
+                    if IsChatBlack(id) then
+                        pcall(FCF_SetWindowColor, frame, saved.r, saved.g, saved.b)
+                        pcall(FCF_SetWindowAlpha, frame, saved.a)
+                    end
+                    db.chatBackup[id] = nil
+                end
+            end
+        end
+    end
+end
+
 function DarkUI:ApplyChat()
     local on = IsDarkened()
     local r, g, b = GetDarkColor()
 
+    self:ApplyChatBackground()
     ApplyChatMenuButton(on)
 
     for i = 1, (NUM_CHAT_WINDOWS or 10) do
