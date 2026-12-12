@@ -2,7 +2,8 @@ local addonName, ns = ...
 local BuffReminders = {}
 ns:RegisterModule("BuffReminders", BuffReminders)
 
-local btn
+local buttons = {}   -- reminder icons, one per missing buff, made as needed
+local anchor         -- invisible frame the icons line up on
 local pendingUpdate = false
 
 local function GetCatalog(classFile)
@@ -57,13 +58,16 @@ local function IsActive(have, name, entry)
     return false
 end
 
-local function GetMissingBuff()
+-- Every watched buff that is missing, in list order. Each entry: { name, icon }.
+-- (This used to stop at the first missing buff, so only one was ever shown.)
+local function GetMissingBuffs()
     local db = ns:GetDB().buffReminders
     local _, classFile = UnitClass("player")
     local list = db.classBuffs[classFile] or {}
+    local missing = {}
 
     local have = GetPlayerBuffNames()
-    if not have then return nil, nil end
+    if not have then return missing end
 
     -- A group is satisfied as soon as any watched member of it is active.
     local groupDone = {}
@@ -74,19 +78,22 @@ local function GetMissingBuff()
         end
     end
 
+    local groupShown = {}   -- only one reminder per group (one aura, not all of them)
     for _, name in ipairs(list) do
         local entry = FindEntry(classFile, name)
         local skip = false
         if entry then
             skip = (not SpellIsLearned(name)) or (entry.group and groupDone[entry.group]) or false
+            if entry.group and groupShown[entry.group] then skip = true end
         end
         if not skip and not IsActive(have, name, entry) then
             local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
             local tex = info and info.iconID or "Interface\\Icons\\INV_Misc_QuestionMark"
-            return name, tex
+            missing[#missing + 1] = { name = name, icon = tex }
+            if entry and entry.group then groupShown[entry.group] = true end
         end
     end
-    return nil, nil
+    return missing
 end
 
 function BuffReminders:IsLearned(name)
@@ -102,13 +109,39 @@ end
 
 function BuffReminders:SetWatched(classFile, name, on)
     local list = EnsureList(classFile)
+    local entry = FindEntry(classFile, name)
     for i = #list, 1, -1 do
-        if list[i] == name then
+        local other = FindEntry(classFile, list[i])
+        -- Remove this buff, and when turning it on, any other buff from its
+        -- group (you can only keep one aura, one of your blessings, etc.).
+        if list[i] == name or (on and entry and entry.group and other and other.group == entry.group) then
             table.remove(list, i)
         end
     end
     if on then
         table.insert(list, name)
+    end
+end
+
+-- Saved lists from before groups were enforced may hold two buffs from one
+-- group; keep only the first of each group.
+function BuffReminders:OnInit()
+    local db = ns:GetDB().buffReminders
+    for classFile, list in pairs(db.classBuffs) do
+        local seenGroup = {}
+        for i = 1, #list do
+            local entry = FindEntry(classFile, list[i])
+            if entry and entry.group then
+                if seenGroup[entry.group] then
+                    list[i] = false
+                else
+                    seenGroup[entry.group] = true
+                end
+            end
+        end
+        for i = #list, 1, -1 do
+            if list[i] == false then table.remove(list, i) end
+        end
     end
 end
 
@@ -146,14 +179,28 @@ function BuffReminders:RemoveLastCustom(classFile)
     end
 end
 
-local function BuildReminderButton()
-    if btn then return btn end
+-- Space between reminder icons, in pixels.
+local ICON_GAP = 6
+
+-- An invisible frame the icons line up on. Shift+dragging any icon moves it.
+local function GetAnchor()
+    if anchor then return anchor end
+    local db = ns:GetDB().buffReminders
+    anchor = CreateFrame("Frame", nil, UIParent)
+    anchor:SetSize(db.iconSize, db.iconSize)
+    anchor:SetPoint(db.point, UIParent, db.relPoint, db.x, db.y)
+    anchor:SetMovable(true)
+    anchor:SetClampedToScreen(true)
+    return anchor
+end
+
+-- Makes reminder icon number i (each one casts its own missing buff when clicked).
+local function BuildReminderButton(i)
+    if buttons[i] then return buttons[i] end
     local db = ns:GetDB().buffReminders
 
-    btn = CreateFrame("Button", "JackiesForeverSuiteBuffReminder", UIParent, "SecureActionButtonTemplate")
+    local btn = CreateFrame("Button", "JackiesForeverSuiteBuffReminder" .. i, GetAnchor(), "SecureActionButtonTemplate")
     btn:SetSize(db.iconSize, db.iconSize)
-    btn:SetPoint(db.point, UIParent, db.relPoint, db.x, db.y)
-    btn:SetMovable(true)
     btn:EnableMouse(true)
     btn:RegisterForClicks("AnyUp", "AnyDown")
     btn:RegisterForDrag("LeftButton")
@@ -181,15 +228,14 @@ local function BuildReminderButton()
     fade:SetDuration(0.9)
     ag:Play()
 
-    btn:SetScript("OnDragStart", function(self)
+    btn:SetScript("OnDragStart", function()
         if not ns:IsCombatLocked() and IsShiftKeyDown() then
-            self:StartMoving()
+            anchor:StartMoving()
         end
     end)
-    btn:SetScript("OnDragStop", function(self)
-        if ns:IsCombatLocked() then return end
-        self:StopMovingOrSizing()
-        local p, _, rp, x, y = self:GetPoint()
+    btn:SetScript("OnDragStop", function()
+        anchor:StopMovingOrSizing()
+        local p, _, rp, x, y = anchor:GetPoint()
         local bdb = ns:GetDB().buffReminders
         bdb.point, bdb.relPoint, bdb.x, bdb.y = p, rp, x, y
     end)
@@ -205,10 +251,12 @@ local function BuildReminderButton()
     end)
 
     btn:Hide()
+    buttons[i] = btn
     return btn
 end
 
 function BuffReminders:UpdateState()
+    -- The icons are secure buttons, which can't be changed during combat.
     if ns:IsCombatLocked() then
         pendingUpdate = true
         return
@@ -216,21 +264,23 @@ function BuffReminders:UpdateState()
     pendingUpdate = false
 
     local db = ns:GetDB().buffReminders
-    local f = BuildReminderButton()
+    local missing = db.enabled and GetMissingBuffs() or {}
 
-    if not db.enabled then
-        f:Hide()
-        return
-    end
-
-    local missingSpell, tex = GetMissingBuff()
-    if missingSpell then
-        f.missingSpell = missingSpell
-        f.icon:SetTexture(tex)
-        f:SetAttribute("spell", missingSpell)
+    -- One icon per missing buff, in a row centered on the anchor.
+    local size = db.iconSize
+    local total = #missing * size + math.max(0, #missing - 1) * ICON_GAP
+    for i, buff in ipairs(missing) do
+        local f = BuildReminderButton(i)
+        f.missingSpell = buff.name
+        f.icon:SetTexture(buff.icon)
+        f:SetAttribute("spell", buff.name)
+        f:ClearAllPoints()
+        f:SetPoint("CENTER", GetAnchor(), "CENTER", (i - 1) * (size + ICON_GAP) - total / 2 + size / 2, 0)
         f:Show()
-    else
-        f:Hide()
+    end
+    -- Hide icons left over from buffs that are back up.
+    for i = #missing + 1, #buttons do
+        buttons[i]:Hide()
     end
 end
 

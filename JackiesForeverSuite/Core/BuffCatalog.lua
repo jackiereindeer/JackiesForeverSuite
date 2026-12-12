@@ -4,8 +4,9 @@ local addonName, ns = ...
 --
 -- name   Exact spell / buff name (English client).
 -- alt    Other buff names that count as the same buff (group versions).
--- group  Buffs sharing a group are mutually exclusive (auras, stances, armors,
---        seals...). If any watched member is active, none of them is reminded.
+-- group  Buffs sharing a group can't be kept up together by you (auras, stances,
+--        armors, your own blessings...). The Buffs tab only lets you check one
+--        per group: checking another unchecks the first.
 --
 -- Only buffs you keep up out of combat belong here. Buffs that are applied and
 -- refreshed during combat (seals, Shield Block, Slice and Dice...) are left out.
@@ -24,12 +25,13 @@ ns.buffCatalog = {
     },
 
     PALADIN = {
-        { name = "Blessing of Might", alt = { "Greater Blessing of Might" } },
-        { name = "Blessing of Wisdom", alt = { "Greater Blessing of Wisdom" } },
-        { name = "Blessing of Kings", alt = { "Greater Blessing of Kings" } },
-        { name = "Blessing of Salvation", alt = { "Greater Blessing of Salvation" } },
-        { name = "Blessing of Light", alt = { "Greater Blessing of Light" } },
-        { name = "Blessing of Sanctuary", alt = { "Greater Blessing of Sanctuary" } },
+        -- One paladin can only keep one of their blessings on a target.
+        { name = "Blessing of Might", alt = { "Greater Blessing of Might" }, group = "blessing" },
+        { name = "Blessing of Wisdom", alt = { "Greater Blessing of Wisdom" }, group = "blessing" },
+        { name = "Blessing of Kings", alt = { "Greater Blessing of Kings" }, group = "blessing" },
+        { name = "Blessing of Salvation", alt = { "Greater Blessing of Salvation" }, group = "blessing" },
+        { name = "Blessing of Light", alt = { "Greater Blessing of Light" }, group = "blessing" },
+        { name = "Blessing of Sanctuary", alt = { "Greater Blessing of Sanctuary" }, group = "blessing" },
         { name = "Devotion Aura", group = "aura" },
         { name = "Retribution Aura", group = "aura" },
         { name = "Concentration Aura", group = "aura" },
@@ -56,8 +58,9 @@ ns.buffCatalog = {
         { name = "Ice Armor", group = "armor" },
         { name = "Mage Armor", group = "armor" },
         { name = "Molten Armor", group = "armor" },
-        { name = "Dampen Magic" },
-        { name = "Amplify Magic" },
+        -- Dampen and Amplify Magic replace each other.
+        { name = "Dampen Magic", group = "magic" },
+        { name = "Amplify Magic", group = "magic" },
     },
 
     DRUID = {

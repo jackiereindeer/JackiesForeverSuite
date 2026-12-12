@@ -27,10 +27,10 @@ ns.defaults = {
         enabled = true,
         mode = "XP", -- "XP", "REP", "HONOR", "RANK"
         locked = false,
-        layoutVersion = 2, -- bumped when the default size changes; see TrackerBar:OnInit
+        layoutVersion = 4, -- bumped when the default size changes; see TrackerBar:OnInit
         width = 640,
         height = 30,
-        fontSize = 22,
+        fontSize = 15,
         fontOutline = "OUTLINE",
         texture = "Flat", -- "Flat", "Blizzard", "Minimal"
         hideBlizzardXP = true,
@@ -66,6 +66,13 @@ ns.defaults = {
         -- Filled in per class from the checkboxes on the Buffs tab. Left empty
         -- here because merging defaults would put removed entries back on reload.
         classBuffs = {},
+    },
+    swingTimer = {
+        darkStyle = true,       -- dark bar with a soft red fill on Blizzard's swing timer
+    },
+    macroMaker = {
+        perCharacter = true,    -- true = character macros, false = account macros
+        afterCreate = "cursor", -- "cursor" (pick it up) or "window" (open the macro window)
     },
     future = {
         swingTimerPlaceholder = false,

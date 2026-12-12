@@ -15,4 +15,6 @@ Modules\TrackerBar.lua
 Modules\DarkUI.lua
 Modules\WindowMover.lua
 Modules\BuffReminders.lua
+Modules\MacroMaker.lua
+Modules\SwingTimer.lua
 Modules\FutureHooks.lua

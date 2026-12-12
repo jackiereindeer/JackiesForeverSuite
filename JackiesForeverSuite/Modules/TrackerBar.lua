@@ -201,8 +201,15 @@ function TrackerBar:Refresh()
     local f = BuildBar()
 
     -- Blizzard XP bar visibility
-    if MainStatusTrackingBarContainer and not ns:IsCombatLocked() then
-        MainStatusTrackingBarContainer:SetShown(not (db.enabled and db.hideBlizzardXP))
+    -- Uses Blizzard's plain SetShownBase (not its Edit Mode SetShown) so this
+    -- doesn't taint the bottom bar layout, and only when the state changes.
+    local xpBar = MainStatusTrackingBarContainer
+    if xpBar and not ns:IsCombatLocked() then
+        local wantShown = not (db.enabled and db.hideBlizzardXP)
+        if xpBar:IsShown() ~= wantShown then
+            local setShown = xpBar.SetShownBase or xpBar.SetShown
+            setShown(xpBar, wantShown)
+        end
     end
 
     if not db.enabled then
@@ -372,6 +379,15 @@ function TrackerBar:OnInit()
         db.height = math.max(db.height or 20, 30)
         db.width = math.max(db.width or 480, 640)
         db.layoutVersion = 2
+    end
+    -- Version 3 doubled the font (12 became 24), which was too big.
+    -- Version 4 makes it 25% bigger than before instead (12 becomes 15), once.
+    if db.layoutVersion < 3 then
+        db.fontSize = math.floor((db.fontSize or 12) * 1.25 + 0.5)
+        db.layoutVersion = 4
+    elseif db.layoutVersion < 4 then
+        db.fontSize = math.floor((db.fontSize or 24) / 2 * 1.25 + 0.5)
+        db.layoutVersion = 4
     end
 end
 

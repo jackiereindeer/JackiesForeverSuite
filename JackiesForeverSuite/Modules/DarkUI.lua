@@ -70,6 +70,35 @@ local function GetBarStrength()
     return IsDarkened() and ACTION_BAR_STRENGTH or 1
 end
 
+-- Edit Mode replaces SetPoint/SetScale on its frames with Lua versions that
+-- also update Edit Mode's own bookkeeping. If our addon calls those, that
+-- bookkeeping becomes "tainted" and Blizzard's bar layout gets blocked in
+-- combat (the main action bar lost its position). The *Base versions are the
+-- plain originals, so we call those when they exist.
+local function SafeSetPoint(frame, ...)
+    local setPoint = frame.SetPointBase or frame.SetPoint
+    setPoint(frame, ...)
+end
+
+-- Same idea for scale. Blizzard's version also rescales the anchor offsets so
+-- the frame stays in place; that part is repeated here with the plain functions.
+local function SafeSetScale(frame, newScale)
+    if not frame.SetScaleBase then
+        frame:SetScale(newScale)
+        return
+    end
+    local oldScale = frame:GetScale()
+    frame:SetScaleBase(newScale)
+    if oldScale == newScale then return end
+    local points = {}
+    for i = 1, frame:GetNumPoints() do
+        points[i] = { frame:GetPoint(i) }
+    end
+    for _, p in ipairs(points) do
+        SafeSetPoint(frame, p[1], p[2], p[3], p[4] * oldScale / newScale, p[5] * oldScale / newScale)
+    end
+end
+
 local function DarkenFrame(frame)
     if not frame or not frame.GetRegions then return end
     local r, g, b = GetDarkColor()
@@ -211,7 +240,8 @@ function DarkUI:ApplyNamedTextures()
             if normal then
                 normal:SetVertexColor(br, bg, bb, 1)
             end
-            if normal and btn.CreateTexture then
+            -- Stance buttons get their own square outline instead (ApplyStanceIcons).
+            if normal and btn.CreateTexture and prefix ~= "StanceButton" then
                 local ring = GetButtonBorder(btn, normal)
                 ring:SetVertexColor(br, bg, bb, 1)
                 ring:SetAlpha(IsDarkened() and 1 or 0)
@@ -305,7 +335,7 @@ function DarkUI:ApplyMicroScale()
 
     if math.abs(want - current) > 0.001 then
         microScaleApplying = true
-        container:SetScale(want)
+        SafeSetScale(container, want)
         microScaleApplying = false
     end
     microScaleApplied = container:GetScale()
@@ -368,7 +398,7 @@ function DarkUI:ApplyMicroAlign()
 
     if math.abs(wantY - y) > 0.01 then
         microAlignApplying = true
-        menu:SetPoint(point, relativeTo, relativePoint, x, wantY)
+        SafeSetPoint(menu, point, relativeTo, relativePoint, x, wantY)
         microAlignApplying = false
     end
     local _, _, _, _, newY = menu:GetPoint(1)
@@ -377,7 +407,8 @@ end
 
 -- Extra space, in pixels, between the main action bar and the bars above it.
 local BAR_GAP_EXTRA = 4
-local BAR_GAP_FRAMES = { "MultiBarBottomLeft", "MultiBarBottomRight" }
+-- StanceBar is included so it moves up with the bars it sits on top of.
+local BAR_GAP_FRAMES = { "MultiBarBottomLeft", "MultiBarBottomRight", "StanceBar" }
 
 local barGapState = {}      -- per bar: the Blizzard offset and the one we last set
 local barGapHooked = {}
@@ -416,7 +447,7 @@ function DarkUI:ApplyBarGap()
                 end
                 local target = state.base + (IsDarkened() and BAR_GAP_EXTRA or 0)
                 if math.abs(target - y) > 0.01 then
-                    bar:SetPoint(point, relativeTo, relativePoint, x, target)
+                    SafeSetPoint(bar, point, relativeTo, relativePoint, x, target)
                     state.applied = target
                 end
             end
@@ -549,6 +580,58 @@ function DarkUI:ApplyBuffBorders()
     end
 end
 
+-- Extra size, in pixels per side, for the stance/aura outline. 0 = same size as
+-- Blizzard's own frame. Raise it for a slightly bigger, heavier outline.
+local STANCE_BORDER_GROW = 0
+local stanceBorders = {}
+
+-- Our own copy of Blizzard's rounded small-button frame, drawn on the top layer.
+-- (The earlier copy sat on the bottom layer, where the icon covered most of it.)
+-- Being our own texture, Blizzard's button updates never hide or recolor it.
+local function GetStanceBorder(btn, normal)
+    local frame = stanceBorders[btn]
+    if frame then return frame end
+
+    local g = STANCE_BORDER_GROW
+    frame = btn:CreateTexture(nil, "OVERLAY", nil, 7)
+    frame:SetPoint("TOPLEFT", normal, "TOPLEFT", -g, g)
+    frame:SetPoint("BOTTOMRIGHT", normal, "BOTTOMRIGHT", g, -g)
+    local atlas = normal.GetAtlas and normal:GetAtlas()
+    if atlas then
+        frame:SetAtlas(atlas)
+    else
+        frame:SetTexture(normal:GetTexture())
+        frame:SetTexCoord(normal:GetTexCoord())
+    end
+
+    stanceBorders[btn] = frame
+    return frame
+end
+
+function DarkUI:ApplyStanceIcons()
+    local on = IsDarkened()
+    local r, g, b = GetDarkColor()
+    local s = GetBarStrength()
+
+    for i = 1, 10 do
+        local btn = _G["StanceButton" .. i]
+        local icon = btn and (btn.icon or _G["StanceButton" .. i .. "Icon"])
+        if icon and btn.CreateTexture then
+            -- Blizzard's frame art is hidden while darkened; our outline replaces it.
+            local normal = btn.GetNormalTexture and btn:GetNormalTexture()
+            if normal then
+                normal:SetAlpha(on and 0 or 1)
+            end
+
+            if normal and (on or stanceBorders[btn]) then
+                local frame = GetStanceBorder(btn, normal)
+                frame:SetVertexColor(r * s, g * s, b * s, 1)
+                frame:SetAlpha(on and 1 or 0)
+            end
+        end
+    end
+end
+
 function DarkUI:ApplyGryphons()
     local db = ns:GetDB().darkUI
     local caps = ResolvePath("MainActionBar.EndCaps")
@@ -600,9 +683,50 @@ local CHAT_TAB_KEYS = {
 -- Square buttons beside the chat (channels, chat menu, friends list).
 local CHAT_BUTTONS = { "ChatFrameChannelButton", "ChatFrameMenuButton", "QuickJoinToastButton" }
 
+-- The chat menu button (bottom) is one old picture with the speech bubble painted
+-- into its frame, so darkening it darkened the bubble too. While darkened it uses
+-- the same frame art as the channel button above it (which gets darkened below),
+-- with the middle of the original picture, the bubble, drawn on top untinted.
+-- Raise this to cut more of the original picture's edges off the bubble, lower to keep more.
+local CHAT_MENU_ICON_CROP = 0.22
+local chatMenuOriginal, chatMenuIcon
+
+local function ApplyChatMenuButton(on)
+    local btn = _G.ChatFrameMenuButton
+    if not (btn and btn.GetNormalTexture and btn.SetNormalAtlas) then return end
+
+    if not chatMenuOriginal then
+        local normal, pushed = btn:GetNormalTexture(), btn:GetPushedTexture()
+        chatMenuOriginal = {
+            normal = normal and normal:GetTexture(),
+            pushed = pushed and pushed:GetTexture(),
+        }
+    end
+
+    if on then
+        if not chatMenuIcon then
+            local c = CHAT_MENU_ICON_CROP
+            chatMenuIcon = btn:CreateTexture(nil, "OVERLAY")
+            chatMenuIcon:SetTexture(chatMenuOriginal.normal)
+            chatMenuIcon:SetTexCoord(c, 1 - c, c, 1 - c)
+            chatMenuIcon:SetPoint("CENTER")
+            chatMenuIcon:SetSize(btn:GetWidth() * (1 - 2 * c), btn:GetHeight() * (1 - 2 * c))
+        end
+        btn:SetNormalAtlas("chatframe-button-up")
+        btn:SetPushedAtlas("chatframe-button-down")
+        chatMenuIcon:Show()
+    else
+        if chatMenuOriginal.normal then btn:SetNormalTexture(chatMenuOriginal.normal) end
+        if chatMenuOriginal.pushed then btn:SetPushedTexture(chatMenuOriginal.pushed) end
+        if chatMenuIcon then chatMenuIcon:Hide() end
+    end
+end
+
 function DarkUI:ApplyChat()
     local on = IsDarkened()
     local r, g, b = GetDarkColor()
+
+    ApplyChatMenuButton(on)
 
     for i = 1, (NUM_CHAT_WINDOWS or 10) do
         for _, suffix in ipairs(CHAT_EDITBOX_SUFFIXES) do
@@ -768,6 +892,7 @@ function DarkUI:ApplyAll()
     self:ApplyBuffBorders()
     self:ApplyBarGap()
     self:ApplyGryphons()
+    self:ApplyStanceIcons()
     self:ApplyChat()
     self:ApplyMinimapExtras()
 

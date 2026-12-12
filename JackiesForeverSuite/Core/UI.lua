@@ -56,6 +56,8 @@ local PAGES = {
     { nav = "Dark UI",         desc = "Darker action bars, bags and Blizzard panels." },
     { nav = "Windows",         desc = "Move, scale and keep Blizzard windows open." },
     { nav = "Buff Reminders",  desc = "Pick the buffs you want a nudge for when they drop." },
+    { nav = "Mouseover Macros", desc = "Make a mouseover macro for any friendly spell in one click." },
+    { nav = "Swing Timer",     desc = "A darker look for Blizzard's weapon swing timer." },
 }
 
 ----------------------------------------------------------------------
@@ -406,7 +408,7 @@ local function BuildSettingsWindow()
 
     local footer = sidebar:CreateFontString(nil, "OVERLAY", "JFS_FontSmall")
     footer:SetPoint("BOTTOMLEFT", 22, 22)
-    footer:SetText("/reindeer")
+    footer:SetText("/jfs  or  /reindeer")
     SetColor(footer, C.dim)
 
     -- Close button
@@ -596,7 +598,11 @@ local function BuildSettingsWindow()
     -- Page 4: Dark UI
     do
         local p = panels[4]
-        local function ApplyAll() if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end end
+        local function ApplyAll()
+            if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end
+            -- The swing timer frame uses the bar color too.
+            if ns.modules.SwingTimer then ns.modules.SwingTimer:Apply() end
+        end
 
         CreateSection(p, "Bars", 0)
         CreateCheckbox(p, "Darkened Bars", 0, -24,
@@ -860,7 +866,7 @@ local function BuildSettingsWindow()
         CreateSection(p, (className or "Class") .. " buffs", -38)
         local hint = Text(p, "JFS_FontSmall", 0, -58)
         if #catalog > 0 then
-            hint:SetText("Checked buffs get a reminder when they're missing. Faded = not learned yet.")
+            hint:SetText("Checked buffs get a reminder when missing. One aura, blessing, etc. at a time. Faded = not learned.")
         else
             hint:SetText("No built-in buff list for this class. Add buffs by name below.")
         end
@@ -869,6 +875,7 @@ local function BuildSettingsWindow()
         local COLUMNS, COLUMN_WIDTH, ROW_HEIGHT, GRID_TOP = 3, 208, 26, -84
         local ICON_SIZE = 18
         local checks = {}
+        local RefreshAll   -- defined below; redraws every checkbox
         for i, entry in ipairs(catalog) do
             local col = (i - 1) % COLUMNS
             local row = math.floor((i - 1) / COLUMNS)
@@ -878,6 +885,8 @@ local function BuildSettingsWindow()
                     if Module() then
                         Module():SetWatched(classFile, entry.name, v)
                         Module():UpdateState()
+                        -- Checking one buff of a group unchecks the others; show that.
+                        RefreshAll()
                     end
                 end)
 
@@ -905,7 +914,7 @@ local function BuildSettingsWindow()
         customText:SetWidth(PAGE_W)
         customText:SetJustifyV("TOP")
 
-        local function RefreshAll()
+        RefreshAll = function()
             local mod = Module()
             for _, c in ipairs(checks) do
                 c.cb:SetChecked(mod and mod:IsWatched(classFile, c.name) or false)
@@ -954,23 +963,222 @@ local function BuildSettingsWindow()
         end)
     end
 
+    -- Page 7: Mouseover Macros
+    do
+        local p = panels[7]
+        local function Module() return ns.modules.MacroMaker end
+        local selected = nil      -- the chosen spell: { name, icon, spellID }
+        local spells = {}
+
+        CreateSection(p, "Spell", 0)
+
+        -- Dropdown: a box showing the chosen spell; clicking it opens a list
+        -- of your friendly spells underneath. The mouse wheel scrolls the list.
+        local DROP_W, ROW_H, VISIBLE_ROWS = 300, 24, 10
+
+        local drop = CreateFrame("Button", nil, p)
+        drop:SetPoint("TOPLEFT", 0, -24)
+        drop:SetSize(DROP_W, 28)
+        AddBox(drop, C.surface, C.border)
+        local dropIcon = drop:CreateTexture(nil, "ARTWORK")
+        dropIcon:SetSize(20, 20)
+        dropIcon:SetPoint("LEFT", 5, 0)
+        dropIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local dropText = drop:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+        dropText:SetPoint("LEFT", dropIcon, "RIGHT", 8, 0)
+        dropText:SetPoint("RIGHT", -24, 0)
+        dropText:SetJustifyH("LEFT")
+        dropText:SetWordWrap(false)
+        local arrow = drop:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+        arrow:SetPoint("RIGHT", -10, 0)
+        arrow:SetText("v")
+        SetColor(arrow, C.muted)
+
+        local list = CreateFrame("Frame", nil, p)
+        list:SetPoint("TOPLEFT", drop, "BOTTOMLEFT", 0, -2)
+        list:SetSize(DROP_W, VISIBLE_ROWS * ROW_H + 2)
+        list:SetFrameLevel(p:GetFrameLevel() + 20)
+        list:EnableMouse(true)          -- stops clicks falling through to the page below
+        AddBox(list, C.bg, C.accent)
+        list:Hide()
+
+        local preview, status
+        local offset = 0
+        local rows = {}
+
+        local function RefreshSelection()
+            if selected then
+                dropIcon:SetTexture(selected.icon)
+                dropIcon:Show()
+                dropText:SetText(selected.name)
+                SetColor(dropText, C.text)
+                preview:SetText(Module() and Module():GetMacroBody(selected.name) or "")
+            else
+                dropIcon:Hide()
+                dropText:SetText(#spells > 0 and "Choose a spell..." or "No friendly spells found")
+                SetColor(dropText, C.muted)
+                preview:SetText("")
+            end
+        end
+
+        local function RefreshRows()
+            for i, row in ipairs(rows) do
+                local spell = spells[offset + i]
+                if spell then
+                    row.spell = spell
+                    row.icon:SetTexture(spell.icon)
+                    row.text:SetText(spell.name)
+                    row:Show()
+                else
+                    row.spell = nil
+                    row:Hide()
+                end
+            end
+        end
+
+        for i = 1, VISIBLE_ROWS do
+            local row = CreateFrame("Button", nil, list)
+            row:SetPoint("TOPLEFT", 1, -1 - (i - 1) * ROW_H)
+            row:SetSize(DROP_W - 2, ROW_H)
+            local hover = row:CreateTexture(nil, "BACKGROUND")
+            hover:SetAllPoints()
+            Fill(hover, C.hover)
+            hover:Hide()
+            row.icon = row:CreateTexture(nil, "ARTWORK")
+            row.icon:SetSize(18, 18)
+            row.icon:SetPoint("LEFT", 6, 0)
+            row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            row.text = row:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+            row.text:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
+            row:SetScript("OnEnter", function() hover:Show() end)
+            row:SetScript("OnLeave", function() hover:Hide() end)
+            row:SetScript("OnClick", function(self)
+                selected = self.spell
+                list:Hide()
+                status:SetText("")
+                RefreshSelection()
+            end)
+            rows[i] = row
+        end
+
+        list:EnableMouseWheel(true)
+        list:SetScript("OnMouseWheel", function(_, delta)
+            local maxOffset = math.max(0, #spells - VISIBLE_ROWS)
+            offset = math.max(0, math.min(maxOffset, offset - delta))
+            RefreshRows()
+        end)
+
+        drop:SetScript("OnEnter", function(self) Fill(self.boxBorder, C.accent) end)
+        drop:SetScript("OnLeave", function(self) Fill(self.boxBorder, C.border) end)
+        drop:SetScript("OnClick", function()
+            if list:IsShown() then
+                list:Hide()
+            elseif #spells > 0 then
+                offset = 0
+                RefreshRows()
+                list:Show()
+            end
+        end)
+
+        Text(p, "JFS_FontSmall", DROP_W + 14, -31, "Learned spells you can cast on friends.")
+
+        CreateSection(p, "Macro", -76)
+        CreateSegmented(p, "Save as", 0, -98,
+            {
+                { label = "Character", value = true },
+                { label = "Account", value = false },
+            },
+            function() return db.macroMaker.perCharacter end,
+            function(v) db.macroMaker.perCharacter = v end, 100)
+        CreateSegmented(p, "After creating", COL2, -98,
+            {
+                { label = "Put on cursor", value = "cursor" },
+                { label = "Open macros", value = "window" },
+            },
+            function() return db.macroMaker.afterCreate end,
+            function(v) db.macroMaker.afterCreate = v end, 120)
+
+        local generate = CreateButton(p, "Generate Mouseover Macro", 0, -158, 240, 30, function()
+            if not Module() then return end
+            local ok, msg = Module():CreateMouseoverMacro(selected and selected.name)
+            status:SetText(msg or "")
+            SetColor(status, ok and C.accent or C.muted)
+        end)
+        generate:SetFrameLevel(p:GetFrameLevel() + 1)
+
+        status = Text(p, "JFS_FontBody", 0, -200)
+        status:SetWidth(PAGE_W)
+
+        CreateSection(p, "Preview", -236)
+        preview = Text(p, "JFS_FontBody", 0, -260)
+        preview:SetWidth(PAGE_W)
+        preview:SetJustifyV("TOP")
+        SetColor(preview, C.muted)
+        Text(p, "JFS_FontSmall", 0, -306,
+            "Hover a friendly player to cast on them; with no one under the mouse it casts on your target.")
+
+        -- Re-read the spellbook each time the page opens, so new spells show up.
+        p:HookScript("OnShow", function()
+            spells = Module() and Module():GetHelpfulSpells() or {}
+            if selected then
+                local still = false
+                for _, s in ipairs(spells) do
+                    if s.name == selected.name then still = true break end
+                end
+                if not still then selected = nil end
+            end
+            list:Hide()
+            status:SetText("")
+            RefreshSelection()
+        end)
+        p:HookScript("OnHide", function() list:Hide() end)
+    end
+
+    -- Page 8: Swing Timer
+    do
+        local p = panels[8]
+        local function Apply() if ns.modules.SwingTimer then ns.modules.SwingTimer:Apply() end end
+
+        CreateSection(p, "Look", 0)
+        CreateCheckbox(p, "Dark Swing Timer (black bar, crimson fill)", 0, -24,
+            function() return db.swingTimer.darkStyle end,
+            function(v) db.swingTimer.darkStyle = v; Apply() end)
+
+        CreateSection(p, "Showing the bar", -60)
+        local help = Text(p, "JFS_FontSmall", 0, -84,
+            "The bar itself is Blizzard's. Move it, and choose when it shows, in Edit Mode (Esc > Edit Mode).")
+        help:SetWidth(PAGE_W)
+    end
+
     SelectTab(1)
     return mainFrame
 end
 
 function ns:ToggleSettings()
-    local frame = BuildSettingsWindow()
-    if frame:IsShown() then
-        frame:Hide()
-    else
-        frame:Show()
+    -- Closing is always allowed; opening is blocked during combat.
+    if mainFrame and mainFrame:IsShown() then
+        mainFrame:Hide()
+        return
     end
+    if ns:IsCombatLocked() then
+        ns:Print("Jackie's Forever Suite can't be opened in combat.")
+        return
+    end
+    BuildSettingsWindow():Show()
 end
 
 SLASH_JACKIESFOREVERSUITE1 = "/reindeer"
+SLASH_JACKIESFOREVERSUITE2 = "/jfs"
 SlashCmdList["JACKIESFOREVERSUITE"] = function()
     ns:ToggleSettings()
 end
+
+-- Welcome line on each fresh login (not after a /reload).
+ns:RegisterEvent("PLAYER_ENTERING_WORLD", function(_, isInitialLogin)
+    if isInitialLogin then
+        ns:Print("Thanks for using Jackie's Forever Suite! Type /jfs to open the settings.")
+    end
+end)
 
 -- Blizzard AddOns Settings Integration
 ns:RegisterEvent("PLAYER_LOGIN", function()
