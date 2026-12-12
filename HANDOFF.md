@@ -1,6 +1,6 @@
 # JackiesForeverSuite - Handoff Document
 
-Updated 2026-12-12, end of session 6 (sessions 2 to 6 all happened on 2026-12-12). Read this fully before touching anything. Session 6 added the Seal Twister module (section 5b). Session 6 changes are **not committed yet** (run `git status`; session 5 was committed). `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini, never commit it.
+Updated 2026-12-12, end of session 7 (sessions 2 to 7 all happened on 2026-12-12). Read this fully before touching anything. Session 6 added the Seal Twister module (section 5b, committed). Session 7 rebuilt the Macros page and added the Cooldown Combo window (section 5c). Session 7 is committed locally, not pushed. `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini, never commit it.
 
 ## 0. How to trust this document
 
@@ -24,7 +24,8 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 - Session 3: combat taint fix (main action bar vanished in combat), stance outline, Mouseover Macros and Swing Timer modules, one icon per missing buff, pick-one buff groups, `/jfs`.
 - Session 4: cast bar module (four styles, latency slit, crafting queue), swing timer styles and color, settings cleanup, Window Mover taint source removed, player frame outline/dividers/dragon, tracker bar dark style, rounded icon outlines.
 - Session 5: see section 3.
-- Session 6 (this one): the Seal Twister Echo icon row, written from a spec the user planned with a Gemini agent. See section 5b.
+- Session 6: the Seal Twister Echo icon row, written from a spec the user planned with a Gemini agent. See section 5b.
+- Session 7 (this one): Macros page rebuilt (8 macro types, rank flyout, Highest Rank button) and a Cooldown Combo pop-out window, from two Gemini-written specs. See section 5c.
 
 Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, CastBar, FutureHooks (placeholder). The settings window opens with `/jfs` (advertised) or `/reindeer` (still works, deliberately no longer mentioned anywhere, see section 5). It refuses to open in combat but can always be closed.
 
@@ -110,7 +111,7 @@ Color table `C` near the top; everything draws from it, so a palette change is o
 - Nav buttons are still plain squares, and the segmented controls are still square-cornered [code].
 
 ### Settings window structure [code]
-Window 860x540, sidebar 180. Seven pages, built in `BuildSettingsWindow`: 1 Quality of Life, 2 World Map, 3 Tracker Bar, 4 Dark UI, 5 Buff Reminders, 6 Mouseover Macros, 7 Swing Timer (which also holds the Cast Bar). Only Mouseover Macros has a description line. **Do not add help or description text back**: the user removed it on purpose ("flavor text", session 4). **Do not reword labels or add friendly wording**: the user said "absolutely not" to that in session 5.
+Window 860x540, sidebar 180. Seven pages, built in `BuildSettingsWindow`: 1 Quality of Life, 2 World Map, 3 Tracker Bar, 4 Dark UI, 5 Buff Reminders, 6 Macros (renamed from Mouseover Macros in session 7, description line removed), 7 Swing Timer (which also holds the Cast Bar). No page has a description line now. **Do not add help or description text back**: the user removed it on purpose ("flavor text", session 4). **Do not reword labels or add friendly wording**: the user said "absolutely not" to that in session 5.
 
 Helpers: `AddBox`, `Text`, `CreateSection`, `CreateCheckbox`, `CreateButton`, `CreateSegmented`, `CreateSlider`, `CreateInput`, `CreateColorRow`, `CreateDropdown`, `CreateNavButton`, `SelectTab`. Page content coordinates are relative to the page panel, x right, y negative downward.
 
@@ -126,6 +127,18 @@ While Darkened Bars is on: for each chat window 1 to `NUM_CHAT_WINDOWS`, if it i
 - **`ECHO_NAMES = { "Unsealed Wrath", "Twist of Light" }` is an UNCONFIRMED GUESS** copied from the Gemini spec. The Retribution spec index and spec API in this client are also unchecked. The talent is a level 40 thing and the user is level 36, so real Echoes cannot be seen yet.
 - `tools/check-lua.js` now allows the global `SLASH_JFSSEAL1`.
 - User feedback [user]: after `/jfsseal test`, "the icons look good". Whether it works on real auras is unknown.
+
+### 5c. Macros page and Cooldown Combo window (session 7) [code, untested in game]
+Files: `Modules/MacroMaker.lua`, page 6 and the combo window in `Core/UI.lua`, `ns.defaults.macroMaker` in `Config.lua`.
+- **Defaults:** `perCharacter`, `putOnCursor = true`, `macroType = "mouseover"`, `combo = { hands, waist, trinket1, trinket2 }` (booleans for /use slots 10, 6, 13, 14). The old keys `afterCreate`, `keepInJournal` and `combo.potion` are gone (stale saved values are ignored).
+- **Types** (`MacroMaker.TYPES`): mouseover (name prefix `@`, no space, so older macros are reused), cursor `@c `, target `@t `, player `@p `, startattack `@sa `, petattack `@pa `, targettarget `@tt `, helpharm `@fh `; combo uses `@cd `. Never `@hh`. Names cut to 16 letters at a letter edge. A macro is reused only if its body matches exactly; otherwise a digit is added (`PickMacroName`). Brackets are plain ASCII (checked: no non-ASCII in the file). StartAttack and PetAttack bodies start with `#showtooltip` so the icon is not a question mark.
+- **Spells:** `GetSpells()` lists every learned non-passive spell. Ranks are read from the spellbook item's `subName` (documented field); the highest rank is the default and a bare name is written, so WoW casts max rank. A chosen rank is written as `Name(Rank N)` using the client's own rank text. **[untested]** Whether this client lists lower ranks as separate spellbook entries is unknown; if not, the flyout never shows.
+- **Picker** (`CreateSpellPicker` in `UI.lua`): one shared popup list and rank flyout (built on first use), a click-catcher layer closes it, a one-shot `C_Timer.After(0.3)` opens the flyout. No `OnUpdate`. Entries can be spells or bag items (`itemID`).
+- **Page 6:** Type dropdown, Save as (Character/Account), spell picker (a second one appears for Help/Harm: helpful first, harmful second), Put on cursor checkbox, buttons Generate Macro, Highest Rank (same macro with rank text stripped), Cooldown Combo Macro Creator, status line, preview. Generate and Highest Rank are grayed until the macro can be built (needs both spells for Help/Harm, a targeted player for Named Target; `PLAYER_TARGET_CHANGED` is registered only while the page is shown).
+- **Buttons:** `CreateButton` takes a `primary` flag (solid coral, dark Poppins SemiBold 13, `JFS_FontButton`); `RestyleButton` handles normal, hover and disabled; `SetButtonEnabled` grays out.
+- **Combo window** (`JFSComboFrame`, `OpenComboWindow`): movable, clamped, Esc closes, refuses to open in combat. Ability picker, Off-GCD spell rows and Item rows (up to 4 each, trash-can button per row, a new empty row appears automatically when the last one is filled, no Add buttons), gear checkboxes. Body order: `#showtooltip <Ability>`, off-GCD `/cast`, `/use <slotID>`, `/use <item name>`, `/cast <Ability>`. 255-character limit is checked. Items come from `GetBagItems()` (bags 0 to `NUM_TOTAL_EQUIPPED_BAG_SLOTS`, items with a use effect via `GetItemSpell`).
+- **GCD check** (`IsOnGCD`, `CheckGCD`): uses `C_Spell.GetSpellBaseCooldown` or global `GetSpellBaseCooldown` (pcall, second return = GCD ms), else the live cooldown duration; warns but does not block Generate. **[untested]** Neither base-cooldown function is in the API docs mirror, so the warning may never fire.
+- Macro creation is refused in combat (`MakeMacro`).
 
 ### Other design facts still in force
 See section 8 (decisions). Tunables in `DarkUI.lua` [code]: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `BAR_GAP_FRAMES` = MultiBarBottomLeft, MultiBarBottomRight, StanceBar, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`.
@@ -266,6 +279,7 @@ Session 4 player frame geometry from `/run` readouts: `PlayerFrame_GetHealthBarC
 - Implied only: the action bar combat fix (user never reported the bars vanishing again).
 
 ### Untested in game (written, deployed, never confirmed) [untested]
+Session 7: all of section 5c (rank flyout and whether ranks exist, Highest Rank button, Help/Harm and Named Target gating, Put on cursor, combo window rows and trash buttons, bag item list, GCD warning, button look).
 Session 6: Seal Twister on real Echo auras (the icon row itself was seen with `/jfsseal test`; the Settings page controls, glow threshold, red flash and the talent/spec gating were not reported on); `/jfsseal` buff list.
 Session 5: everything in section 7's "Changed" table; the chat background; footer text and bold font; XP bottom text drop; button hover glow; the last palette values exactly as listed (the user saw earlier iterations and the final one only through the stripe/detail request).
 Session 4 visuals (unconfirmed): Classic, Dark Blizzard and Slim cast bar styles; crafting queue timer (depends on `C_TradeSkillUI.GetRemainingRecasts` existing in this client); interrupt look; latency ms text placement; swing timer fill color wheel and styles; player frame outline (8 offset copies), dividers (5 lines), dragon (flip and offsets are guesses); buff icon and reminder outlines (tinted rounded copy); tracker bar dark outline; Window Mover taint fix (needs a clean `!BugGrabber.lua` after play).
@@ -300,6 +314,7 @@ Observed in sessions [old unless marked]:
 
 ## 12. Next steps
 
+0a. **Macros:** the user /reloads and checks section 5c. If the rank flyout never shows, run a readout of `C_SpellBook.GetSpellBookItemInfo(...).subName` for a spell with ranks. If the GCD warning never fires, check `/run print(GetSpellBaseCooldown(<spellID>))`. If the item list is empty, check `C_Item.GetItemSpell`.
 0. **Seal Twister:** when the user reaches level 40 with the talent, run `/jfsseal` while an Echo is saved, send the real aura names, fix `ECHO_NAMES`, then check Require Talent on and off. Also check the spec index and spec API (`/run print(GetSpecialization and GetSpecialization())`). Commit when the user says so.
 1. User runs a full game restart if they have not since `Round.tga` was added, then `/reload`, then checks: the chat background goes black when Darkened Bars is on and returns when it is off; the settings footer; the XP text distance; the buttons' hover glow. They send screenshots.
 2. Read `!BugGrabber.lua` for errors naming JackiesForeverSuite (especially anything from the new `Init.lua` error wrapper, `PickMacroName`, the tracker caching, and `FCF_SetWindowColor`).

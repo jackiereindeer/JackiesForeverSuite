@@ -91,7 +91,14 @@ ns.defaults = {
     },
     macroMaker = {
         perCharacter = true,    -- true = character macros, false = account macros
-        afterCreate = "cursor", -- "cursor" (pick it up) or "window" (open the macro window)
+        putOnCursor = true,     -- true = pick the macro up after making it, false = leave it in the macro list
+        macroType = "mouseover",
+        combo = {
+            hands = false,      -- /use slot 10
+            waist = false,      -- /use slot 6
+            trinket1 = false,   -- /use slot 13
+            trinket2 = false,   -- /use slot 14
+        },
     },
     future = {
         swingTimerPlaceholder = false,

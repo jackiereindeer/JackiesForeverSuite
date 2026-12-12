@@ -27,6 +27,7 @@ local C = {
     dim     = { 0.560, 0.430, 0.350, 1 },
     onAccent = { 0.150, 0.095, 0.075, 1 },  -- text drawn on top of the accent color
     accent  = { 0.900, 0.500, 0.370, 1 },   -- orange coral, like the fur
+    accentHi = { 1.000, 0.620, 0.480, 1 },  -- brighter coral for hovered primary buttons
     red     = { 0.870, 0.150, 0.200, 1 },   -- candy-cane red, used in small touches
     brand   = { 0.985, 0.850, 0.720, 1 },   -- cream peach, the name on the sidebar
     navText = { 0.930, 0.810, 0.690, 1 },   -- sidebar labels
@@ -57,6 +58,7 @@ MakeFont("JFS_FontClose", FONT_BODY, 16, C.muted)
 MakeFont("JFS_FontTitle", FONT_HEAD, 19, C.text)
 MakeFont("JFS_FontBrand", FONT_HEAD, 16, C.brand)
 MakeFont("JFS_FontFooter", FONT_HEAD, 13, C.navDim)
+MakeFont("JFS_FontButton", FONT_HEAD, 13, C.onAccent)
 
 local PAGES = {
     { nav = "Quality of Life" },
@@ -64,7 +66,7 @@ local PAGES = {
     { nav = "Tracker Bar" },
     { nav = "Dark UI" },
     { nav = "Buff Reminders" },
-    { nav = "Mouseover Macros", desc = "Make a mouseover macro for any friendly spell in one click." },
+    { nav = "Macros" },
     { nav = "Swing Timer" },
 }
 
@@ -163,7 +165,25 @@ local function CreateCheckbox(parent, label, x, y, getter, setter)
     return cb
 end
 
-local function CreateButton(parent, text, x, y, w, h, onClick)
+-- Applies the right colors to a button for its state (normal, hovered, disabled).
+-- Primary buttons are solid coral with dark text; the rest are quiet boxes.
+local function RestyleButton(btn, hovered)
+    local enabled = btn:IsEnabled()
+    local fill, border, text
+    if not enabled then
+        fill, border, text = C.bg, C.border, C.dim
+    elseif btn.primary then
+        fill, border, text = hovered and C.accentHi or C.accent, hovered and C.text or C.accent, C.onAccent
+    else
+        fill, border, text = hovered and C.hover or C.surface, hovered and C.accent or C.border, C.text
+    end
+    Fill(btn.boxFill, fill)
+    Fill(btn.boxBorder, border)
+    SetColor(btn.label, text)
+    btn.glow:SetShown(hovered and enabled and true or false)
+end
+
+local function CreateButton(parent, text, x, y, w, h, onClick, primary)
     local btn = CreateFrame("Button", nil, parent)
     btn:SetPoint("TOPLEFT", x, y)
     btn:SetSize(w, h)
@@ -175,21 +195,15 @@ local function CreateButton(parent, text, x, y, w, h, onClick)
     Fill(glow, { C.accent[1], C.accent[2], C.accent[3], 0.28 })
     glow:Hide()
     AddBox(btn, C.surface, C.border)
-    local fs = btn:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    local fs = btn:CreateFontString(nil, "OVERLAY", primary and "JFS_FontButton" or "JFS_FontBody")
     fs:SetPoint("CENTER")
     btn:SetFontString(fs)
     btn:SetText(text)
-    btn:SetScript("OnEnter", function(self)
-        glow:Show()
-        Fill(self.boxBorder, C.accent)
-        Fill(self.boxFill, C.hover)
-    end)
-    btn:SetScript("OnLeave", function(self)
-        glow:Hide()
-        Fill(self.boxBorder, C.border)
-        Fill(self.boxFill, C.surface)
-    end)
+    btn.glow, btn.label, btn.primary = glow, fs, primary and true or false
+    btn:SetScript("OnEnter", function(self) RestyleButton(self, true) end)
+    btn:SetScript("OnLeave", function(self) RestyleButton(self, false) end)
     btn:SetScript("OnClick", onClick)
+    RestyleButton(btn, false)
     return btn
 end
 
@@ -467,6 +481,507 @@ end
 ----------------------------------------------------------------------
 -- Window
 ----------------------------------------------------------------------
+-- Grays a button out (and stops it clicking) or brings it back.
+local function SetButtonEnabled(btn, enabled)
+    btn:SetEnabled(enabled)
+    RestyleButton(btn, false)
+end
+
+----------------------------------------------------------------------
+-- Spell picker: a box that opens one shared scrolling list of spells.
+-- Hovering a spell that has several ranks for HOVER_DELAY seconds opens a
+-- flyout of its ranks. Clicking the spell itself picks no rank, which the
+-- macro writes as the bare name, so WoW casts the highest rank.
+----------------------------------------------------------------------
+local POPUP_ROW_H, POPUP_ROWS, FLYOUT_ROWS = 24, 10, 12
+local HOVER_DELAY = 0.3
+local NONE_ENTRY = { name = "None", none = true }
+local popup, flyout, catcher        -- built on first use
+
+local function MakeListRow(parent, width)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetSize(width, POPUP_ROW_H)
+    row.hover = row:CreateTexture(nil, "BACKGROUND")
+    row.hover:SetAllPoints()
+    Fill(row.hover, C.hover)
+    row.hover:Hide()
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(18, 18)
+    row.icon:SetPoint("LEFT", 6, 0)
+    row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    row.text = row:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    row.text:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
+    return row
+end
+
+local function HideFlyout()
+    if flyout then flyout:Hide() end
+end
+
+local function ClosePopup()
+    HideFlyout()
+    if popup then popup:Hide(); popup.owner = nil end
+    if catcher then catcher:Hide() end
+end
+
+local function ShowFlyout(row, entry)
+    flyout:ClearAllPoints()
+    flyout:SetPoint("TOPLEFT", row, "TOPRIGHT", 2, 1)
+    local count = math.min(#entry.ranks, FLYOUT_ROWS)
+    flyout:SetSize(130, count * POPUP_ROW_H + 2)
+    for i, r in ipairs(flyout.rows) do
+        local rank = entry.ranks[i]
+        if i <= count and rank then
+            r.entry, r.rank = entry, rank
+            r.icon:SetTexture(entry.icon)
+            r.text:SetText(rank.text)
+            r:Show()
+        else
+            r:Hide()
+        end
+    end
+    flyout:Show()
+end
+
+local function PickFromPopup(entry, rank)
+    local owner = popup and popup.owner
+    ClosePopup()
+    if not owner then return end
+    if entry.none then
+        owner:SetPick(nil)
+    elseif rank then
+        owner:SetPick({ name = entry.name, icon = entry.icon, spellID = rank.spellID, rankText = rank.text })
+    else
+        owner:SetPick({ name = entry.name, icon = entry.icon, spellID = entry.spellID, itemID = entry.itemID })
+    end
+end
+
+local function BuildPopup()
+    -- Invisible full-screen layer: a click outside the list lands here and closes it.
+    catcher = CreateFrame("Frame", nil, UIParent)
+    catcher:SetAllPoints(UIParent)
+    catcher:SetFrameStrata("FULLSCREEN_DIALOG")
+    catcher:SetFrameLevel(1)
+    catcher:EnableMouse(true)
+    catcher:SetScript("OnMouseDown", ClosePopup)
+    catcher:Hide()
+
+    popup = CreateFrame("Frame", nil, UIParent)
+    popup:SetFrameStrata("FULLSCREEN_DIALOG")
+    popup:SetFrameLevel(10)
+    popup:SetClampedToScreen(true)
+    popup:EnableMouse(true)
+    popup:EnableMouseWheel(true)
+    AddBox(popup, C.bg, C.accent)
+    popup:Hide()
+    popup.offset, popup.data, popup.rows = 0, {}, {}
+
+    flyout = CreateFrame("Frame", nil, UIParent)
+    flyout:SetFrameStrata("FULLSCREEN_DIALOG")
+    flyout:SetFrameLevel(20)
+    flyout:SetClampedToScreen(true)
+    flyout:EnableMouse(true)
+    AddBox(flyout, C.bg, C.accent)
+    flyout:Hide()
+    flyout.rows = {}
+    for i = 1, FLYOUT_ROWS do
+        local r = MakeListRow(flyout, 128)
+        r:SetPoint("TOPLEFT", 1, -1 - (i - 1) * POPUP_ROW_H)
+        r:SetScript("OnEnter", function(self) self.hover:Show() end)
+        r:SetScript("OnLeave", function(self) self.hover:Hide() end)
+        r:SetScript("OnClick", function(self) PickFromPopup(self.entry, self.rank) end)
+        flyout.rows[i] = r
+    end
+
+    local hoverToken = 0            -- bumped on every enter/leave, so a stale timer does nothing
+    for i = 1, POPUP_ROWS do
+        local row = MakeListRow(popup, 298)
+        row:SetPoint("TOPLEFT", 1, -1 - (i - 1) * POPUP_ROW_H)
+        row:SetScript("OnEnter", function(self)
+            self.hover:Show()
+            hoverToken = hoverToken + 1
+            local token, entry = hoverToken, self.entry
+            if entry and entry.ranks then
+                C_Timer.After(HOVER_DELAY, function()
+                    if token == hoverToken and popup:IsShown() and self.entry == entry and self:IsMouseOver() then
+                        ShowFlyout(self, entry)
+                    end
+                end)
+            else
+                HideFlyout()
+            end
+        end)
+        row:SetScript("OnLeave", function(self)
+            self.hover:Hide()
+            hoverToken = hoverToken + 1
+        end)
+        row:SetScript("OnClick", function(self) PickFromPopup(self.entry) end)
+        popup.rows[i] = row
+    end
+
+    local function RefreshRows()
+        for i, row in ipairs(popup.rows) do
+            local entry = popup.data[popup.offset + i]
+            row.entry = entry
+            if entry then
+                row.icon:SetShown(not entry.none)
+                if not entry.none then row.icon:SetTexture(entry.icon) end
+                row.text:ClearAllPoints()
+                if entry.none then
+                    row.text:SetPoint("LEFT", 10, 0)
+                    SetColor(row.text, C.muted)
+                else
+                    row.text:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
+                    SetColor(row.text, C.text)
+                end
+                -- A small arrow marks spells that have a rank flyout.
+                row.text:SetText(entry.ranks and (entry.name .. "  >") or entry.name)
+                row:Show()
+            else
+                row:Hide()
+            end
+        end
+    end
+    popup.RefreshRows = RefreshRows
+
+    popup:SetScript("OnMouseWheel", function(self, delta)
+        local maxOffset = math.max(0, #self.data - POPUP_ROWS)
+        self.offset = math.max(0, math.min(maxOffset, self.offset - delta))
+        HideFlyout()
+        RefreshRows()
+    end)
+end
+
+-- A box showing the chosen spell. getList() returns the spells to offer.
+-- optional adds a "None" row at the top. onChange(pick) runs after a pick.
+-- pick = { name, icon, spellID, rankText } or nil.
+local function CreateSpellPicker(parent, x, y, w, getList, onChange, optional)
+    local drop = CreateFrame("Button", nil, parent)
+    drop:SetPoint("TOPLEFT", x, y)
+    drop:SetSize(w, 28)
+    AddBox(drop, C.surface, C.border)
+    local icon = drop:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(20, 20)
+    icon:SetPoint("LEFT", 5, 0)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    local text = drop:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    text:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+    text:SetPoint("RIGHT", -24, 0)
+    text:SetJustifyH("LEFT")
+    text:SetWordWrap(false)
+    local arrow = drop:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    arrow:SetPoint("RIGHT", -10, 0)
+    arrow:SetText("v")
+    SetColor(arrow, C.muted)
+
+    drop.pick = nil
+    drop.placeholder = "Choose a spell..."
+
+    function drop:Refresh()
+        local pick = self.pick
+        if pick then
+            icon:SetTexture(pick.icon)
+            icon:Show()
+            text:SetText(pick.rankText and (pick.name .. " (" .. pick.rankText .. ")") or pick.name)
+            SetColor(text, C.text)
+        else
+            icon:Hide()
+            text:SetText(self.placeholder)
+            SetColor(text, C.muted)
+        end
+    end
+
+    function drop:SetPick(pick)
+        self.pick = pick
+        self:Refresh()
+        if onChange then onChange(pick) end
+    end
+
+    -- Forget the pick if that spell is no longer in the list.
+    function drop:Validate(list)
+        if not self.pick then return end
+        for _, s in ipairs(list) do
+            if s.name == self.pick.name then return end
+        end
+        self.pick = nil
+    end
+
+    drop:SetScript("OnEnter", function(self) Fill(self.boxBorder, C.accent) end)
+    drop:SetScript("OnLeave", function(self) Fill(self.boxBorder, C.border) end)
+    drop:SetScript("OnClick", function(self)
+        if not popup then BuildPopup() end
+        if popup:IsShown() and popup.owner == self then
+            ClosePopup()
+            return
+        end
+        local list = getList()
+        local data = {}
+        if optional then data[1] = NONE_ENTRY end
+        for _, s in ipairs(list) do data[#data + 1] = s end
+        if #data == 0 then return end
+        HideFlyout()
+        popup.owner, popup.data, popup.offset = self, data, 0
+        popup:ClearAllPoints()
+        popup:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -2)
+        popup:SetSize(300, math.min(#data, POPUP_ROWS) * POPUP_ROW_H + 2)
+        popup.RefreshRows()
+        catcher:Show()
+        popup:Show()
+    end)
+    drop:SetScript("OnHide", function(self)
+        if popup and popup.owner == self then ClosePopup() end
+    end)
+    drop:Refresh()
+    return drop
+end
+
+----------------------------------------------------------------------
+-- Cooldown Combo Macro Creator: a separate small window opened from the
+-- Macros page. Off-GCD spells, gear and a potion fire first, the main spell last.
+----------------------------------------------------------------------
+local comboFrame
+local MAX_COMBO_ROWS = 4
+
+-- Small trash-can button drawn from plain rectangles.
+local function CreateTrashButton(parent, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(28, 28)
+    AddBox(b, C.surface, C.border)
+    local parts = {}
+    local function Part(layer, w, h, ox, oy, color)
+        local t = b:CreateTexture(nil, layer)
+        t:SetSize(w, h)
+        t:SetPoint("CENTER", ox, oy)
+        Fill(t, color)
+        return t
+    end
+    parts[1] = Part("ARTWORK", 4, 2, 0, 8, C.muted)       -- handle
+    parts[2] = Part("ARTWORK", 14, 2, 0, 5, C.muted)      -- lid
+    parts[3] = Part("ARTWORK", 10, 10, 0, -2, C.muted)    -- body
+    Part("OVERLAY", 1, 6, -2, -2, C.surface)               -- slats
+    Part("OVERLAY", 1, 6, 2, -2, C.surface)
+    b:SetScript("OnEnter", function(self)
+        Fill(self.boxBorder, C.red)
+        for _, t in ipairs(parts) do Fill(t, C.red) end
+    end)
+    b:SetScript("OnLeave", function(self)
+        Fill(self.boxBorder, C.border)
+        for _, t in ipairs(parts) do Fill(t, C.muted) end
+    end)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+local function BuildComboWindow(db)
+    local function Module() return ns.modules.MacroMaker end
+    local f = CreateFrame("Frame", "JFSComboFrame", UIParent)
+    comboFrame = f
+    f:SetSize(440, 400)
+    f:SetPoint("CENTER", 120, 0)
+    f:SetFrameStrata("DIALOG")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    AddBox(f, C.bg, C.border)
+    table.insert(UISpecialFrames, "JFSComboFrame")   -- Escape closes it
+    f:Hide()
+
+    Text(f, "JFS_FontTitle", 20, -18, "Cooldown Combo")
+    local close = CreateFrame("Button", nil, f)
+    close:SetSize(26, 26)
+    close:SetPoint("TOPRIGHT", -10, -10)
+    local closeText = close:CreateFontString(nil, "OVERLAY", "JFS_FontClose")
+    closeText:SetPoint("CENTER")
+    closeText:SetText("x")
+    close:SetScript("OnEnter", function() SetColor(closeText, C.red) end)
+    close:SetScript("OnLeave", function() SetColor(closeText, C.muted) end)
+    close:SetScript("OnClick", function() f:Hide() end)
+
+    local cdb = db.macroMaker.combo
+    local spells = {}
+    local Update, RemoveRow
+
+    local function GetSpells() return spells end
+    local function GetItems() return Module():GetBagItems() end
+
+    -- A list of dropdown rows that grows with "Add" and shrinks with the trash can.
+    local function NewList(getList, placeholder)
+        return { rows = {}, count = 0, getList = getList, placeholder = placeholder }
+    end
+    local spellList = NewList(GetSpells, "Choose a spell...")
+    local itemList = NewList(GetItems, "Choose an item...")
+
+    local function AddRow(L)
+        if L.count >= MAX_COMBO_ROWS then return end
+        L.count = L.count + 1
+        local row = L.rows[L.count]
+        if not row then
+            row = {}
+            row.picker = CreateSpellPicker(f, 0, 0, 364, L.getList, function() Update() end, true)
+            row.picker.placeholder = L.placeholder
+            row.trash = CreateTrashButton(f, function() RemoveRow(L, row) end)
+            L.rows[L.count] = row
+        end
+        row.picker.pick = nil
+        row.picker:Refresh()
+        row.picker:Show()
+        row.trash:Show()
+    end
+
+    RemoveRow = function(L, row)
+        local at
+        for i = 1, L.count do
+            if L.rows[i] == row then at = i end
+        end
+        if not at then return end
+        for i = at, L.count - 1 do
+            L.rows[i].picker.pick = L.rows[i + 1].picker.pick
+            L.rows[i].picker:Refresh()
+        end
+        local last = L.rows[L.count]
+        last.picker.pick = nil
+        last.picker:Hide()
+        last.trash:Hide()
+        L.count = L.count - 1
+        Update()
+    end
+
+    local abilityLabel = Text(f, "JFS_FontSmall", 20, -62, "Ability")
+    local abilityPick = CreateSpellPicker(f, 20, -80, 400, GetSpells, function() Update() end)
+
+    local spellHeader = Text(f, "JFS_FontSmall", 20, -130, "Off-GCD spells")
+
+    local gearLabel = Text(f, "JFS_FontSmall", 20, -200, "Gear")
+    local gearBoxes = {}
+    local gearX = { 20, 120, 220, 330 }
+    for i, g in ipairs(Module().GEAR_SLOTS) do
+        gearBoxes[i] = CreateCheckbox(f, g.label, gearX[i], -220,
+            function() return cdb[g.key] end,
+            function(v) cdb[g.key] = v; Update() end)
+    end
+
+    local itemHeader = Text(f, "JFS_FontSmall", 20, -260, "Items")
+
+    local preview = Text(f, "JFS_FontBody", 20, -300)
+    preview:SetWidth(400)
+    preview:SetJustifyV("TOP")
+    SetColor(preview, C.muted)
+    local status = Text(f, "JFS_FontBody", 20, -330)
+    status:SetWidth(400)
+    local generate
+
+    local function Gather()
+        local cooldowns, items, gear = {}, {}, {}
+        for i = 1, spellList.count do
+            local pick = spellList.rows[i].picker.pick
+            if pick then cooldowns[#cooldowns + 1] = pick end
+        end
+        for i = 1, itemList.count do
+            local pick = itemList.rows[i].picker.pick
+            if pick then items[#items + 1] = pick end
+        end
+        for _, g in ipairs(Module().GEAR_SLOTS) do
+            if cdb[g.key] then gear[#gear + 1] = g.slot end
+        end
+        return { main = abilityPick.pick, cooldowns = cooldowns, gear = gear, items = items }
+    end
+
+    local function Place(region, x, y)
+        region:ClearAllPoints()
+        region:SetPoint("TOPLEFT", f, "TOPLEFT", x, y)
+    end
+
+    -- Stacks everything top to bottom and sizes the window to fit.
+    local function Layout()
+        local function PlaceRows(L, y)
+            for i = 1, L.count do
+                Place(L.rows[i].picker, 20, y)
+                Place(L.rows[i].trash, 392, y)
+                y = y - 34
+            end
+            return y
+        end
+        local y = -62
+        Place(abilityLabel, 20, y)
+        Place(abilityPick, 20, y - 18)
+        y = y - 18 - 28 - 20
+        Place(spellHeader, 20, y)
+        y = PlaceRows(spellList, y - 22) - 6
+        Place(gearLabel, 20, y)
+        for i, box in ipairs(gearBoxes) do Place(box, gearX[i], y - 20) end
+        y = y - 20 - 18 - 22
+        Place(itemHeader, 20, y)
+        y = PlaceRows(itemList, y - 22) - 6
+        Place(preview, 20, y)
+        y = y - math.max(16, preview:GetStringHeight()) - 12
+        Place(status, 20, y)
+        y = y - 40
+        Place(generate, 20, y)
+        y = y - 36 - 20
+        f:SetHeight(-y)
+    end
+
+    -- Keeps exactly one empty row at the end of a list: fill the last row and a
+    -- new one drops down; clear a row and the spare one goes away.
+    local function EnsureSpareRow(L)
+        while L.count > 1 and not L.rows[L.count].picker.pick and not L.rows[L.count - 1].picker.pick do
+            local last = L.rows[L.count]
+            last.picker:Hide()
+            last.trash:Hide()
+            L.count = L.count - 1
+        end
+        if L.count == 0 or (L.rows[L.count].picker.pick and L.count < MAX_COMBO_ROWS) then
+            AddRow(L)
+        end
+    end
+
+    Update = function()
+        EnsureSpareRow(spellList)
+        EnsureSpareRow(itemList)
+        local opts = Gather()
+        local body = Module():GetComboBody(opts)
+        preview:SetText(body or "")
+        local warn = body and Module():CheckGCD(opts)
+        status:SetText(warn or "")
+        SetColor(status, C.red)
+        SetButtonEnabled(generate, body ~= nil)
+        Layout()
+    end
+
+    generate = CreateButton(f, "Generate Combo Macro", 20, -360, 400, 36, function()
+        local ok, msg = Module():CreateComboMacro(Gather())
+        status:SetText(msg or "")
+        SetColor(status, ok and C.accent or C.red)
+    end, true)
+
+    f:SetScript("OnShow", function()
+        spells = Module():GetSpells()
+        abilityPick:Validate(spells)
+        abilityPick:Refresh()
+        local bag = Module():GetBagItems()
+        for i = 1, spellList.count do
+            spellList.rows[i].picker:Validate(spells)
+            spellList.rows[i].picker:Refresh()
+        end
+        for i = 1, itemList.count do
+            itemList.rows[i].picker:Validate(bag)
+            itemList.rows[i].picker:Refresh()
+        end
+        Update()
+    end)
+end
+
+local function OpenComboWindow(db)
+    if ns:IsCombatLocked() then return false end
+    if not comboFrame then BuildComboWindow(db) end
+    comboFrame:Show()
+    return true
+end
+
 local function SelectTab(index)
     for i, p in ipairs(panels) do
         p:SetShown(i == index)
@@ -1111,171 +1626,120 @@ local function BuildSettingsWindow()
         end)
     end
 
-    -- Page 6: Mouseover Macros
+    -- Page 6: Macros
     do
         local p = panels[6]
         local function Module() return ns.modules.MacroMaker end
-        local selected = nil      -- the chosen spell: { name, icon, spellID }
         local spells = {}
+        local pickA, pickB, generate, highest, status, preview
 
-        CreateSection(p, "Spell", 0)
-
-        -- Dropdown: a box showing the chosen spell; clicking it opens a list
-        -- of your friendly spells underneath. The mouse wheel scrolls the list.
-        local DROP_W, ROW_H, VISIBLE_ROWS = 300, 24, 10
-
-        local drop = CreateFrame("Button", nil, p)
-        drop:SetPoint("TOPLEFT", 0, -24)
-        drop:SetSize(DROP_W, 28)
-        AddBox(drop, C.surface, C.border)
-        local dropIcon = drop:CreateTexture(nil, "ARTWORK")
-        dropIcon:SetSize(20, 20)
-        dropIcon:SetPoint("LEFT", 5, 0)
-        dropIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        local dropText = drop:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
-        dropText:SetPoint("LEFT", dropIcon, "RIGHT", 8, 0)
-        dropText:SetPoint("RIGHT", -24, 0)
-        dropText:SetJustifyH("LEFT")
-        dropText:SetWordWrap(false)
-        local arrow = drop:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
-        arrow:SetPoint("RIGHT", -10, 0)
-        arrow:SetText("v")
-        SetColor(arrow, C.muted)
-
-        local list = CreateFrame("Frame", nil, p)
-        list:SetPoint("TOPLEFT", drop, "BOTTOMLEFT", 0, -2)
-        list:SetSize(DROP_W, VISIBLE_ROWS * ROW_H + 2)
-        list:SetFrameLevel(p:GetFrameLevel() + 20)
-        list:EnableMouse(true)          -- stops clicks falling through to the page below
-        AddBox(list, C.bg, C.accent)
-        list:Hide()
-
-        local preview, status
-        local offset = 0
-        local rows = {}
-
-        local function RefreshSelection()
-            if selected then
-                dropIcon:SetTexture(selected.icon)
-                dropIcon:Show()
-                dropText:SetText(selected.name)
-                SetColor(dropText, C.text)
-                preview:SetText(Module() and Module():GetMacroBody(selected.name) or "")
-            else
-                dropIcon:Hide()
-                dropText:SetText(#spells > 0 and "Choose a spell..." or "No friendly spells found")
-                SetColor(dropText, C.muted)
-                preview:SetText("")
+        local function TypeInfo()
+            local types = Module().TYPES
+            for _, t in ipairs(types) do
+                if t.key == db.macroMaker.macroType then return t end
             end
+            return types[1]
         end
 
-        local function RefreshRows()
-            for i, row in ipairs(rows) do
-                local spell = spells[offset + i]
-                if spell then
-                    row.spell = spell
-                    row.icon:SetTexture(spell.icon)
-                    row.text:SetText(spell.name)
-                    row:Show()
-                else
-                    row.spell = nil
-                    row:Hide()
-                end
-            end
+        local function ListA()
+            local t = TypeInfo()
+            if t.key == "helpharm" then return Module():FilterSpells(spells, "help") end
+            return Module():FilterSpells(spells, t.filter)
+        end
+        local function ListB() return Module():FilterSpells(spells, "harm") end
+
+        -- Same pick without a rank: the bare name makes WoW cast the highest rank.
+        local function Bare(pick)
+            return pick and { name = pick.name, icon = pick.icon, spellID = pick.spellID }
         end
 
-        for i = 1, VISIBLE_ROWS do
-            local row = CreateFrame("Button", nil, list)
-            row:SetPoint("TOPLEFT", 1, -1 - (i - 1) * ROW_H)
-            row:SetSize(DROP_W - 2, ROW_H)
-            local hover = row:CreateTexture(nil, "BACKGROUND")
-            hover:SetAllPoints()
-            Fill(hover, C.hover)
-            hover:Hide()
-            row.icon = row:CreateTexture(nil, "ARTWORK")
-            row.icon:SetSize(18, 18)
-            row.icon:SetPoint("LEFT", 6, 0)
-            row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            row.text = row:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
-            row.text:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
-            row:SetScript("OnEnter", function() hover:Show() end)
-            row:SetScript("OnLeave", function() hover:Hide() end)
-            row:SetScript("OnClick", function(self)
-                selected = self.spell
-                list:Hide()
-                status:SetText("")
-                RefreshSelection()
-            end)
-            rows[i] = row
+        -- Refresh the preview and gray the buttons out until the macro can be built.
+        local function Update()
+            local t = TypeInfo()
+            local twoSpells = (t.key == "helpharm")
+            pickB:SetShown(twoSpells)
+            local body, why = Module():GetMacroBody(t.key, pickA.pick, twoSpells and pickB.pick or nil)
+            preview:SetText(body or why or "")
+            status:SetText("")
+            SetButtonEnabled(generate, body ~= nil)
+            SetButtonEnabled(highest, body ~= nil)
         end
 
-        list:EnableMouseWheel(true)
-        list:SetScript("OnMouseWheel", function(_, delta)
-            local maxOffset = math.max(0, #spells - VISIBLE_ROWS)
-            offset = math.max(0, math.min(maxOffset, offset - delta))
-            RefreshRows()
-        end)
+        local function RefreshType()
+            local t = TypeInfo()
+            local twoSpells = (t.key == "helpharm")
+            pickA:Validate(ListA())
+            pickB:Validate(ListB())
+            pickA.placeholder = twoSpells and "Helpful spell..." or "Choose a spell..."
+            pickB.placeholder = "Harmful spell..."
+            pickA:Refresh()
+            pickB:Refresh()
+            Update()
+        end
 
-        drop:SetScript("OnEnter", function(self) Fill(self.boxBorder, C.accent) end)
-        drop:SetScript("OnLeave", function(self) Fill(self.boxBorder, C.border) end)
-        drop:SetScript("OnClick", function()
-            if list:IsShown() then
-                list:Hide()
-            elseif #spells > 0 then
-                offset = 0
-                RefreshRows()
-                list:Show()
-            end
-        end)
-
-        CreateSection(p, "Macro", -76)
-        CreateSegmented(p, "Save as", 0, -98,
+        CreateSection(p, "Macro", 0)
+        local typeOptions = {}
+        for _, t in ipairs(Module().TYPES) do
+            typeOptions[#typeOptions + 1] = { value = t.key, label = t.label }
+        end
+        CreateDropdown(p, "Type", 0, -24, 300, typeOptions,
+            function() return db.macroMaker.macroType end,
+            function(v) db.macroMaker.macroType = v; RefreshType() end)
+        CreateSegmented(p, "Save as", COL2, -24,
             {
                 { label = "Character", value = true },
                 { label = "Account", value = false },
             },
             function() return db.macroMaker.perCharacter end,
             function(v) db.macroMaker.perCharacter = v end, 100)
-        CreateSegmented(p, "After creating", COL2, -98,
-            {
-                { label = "Put on cursor", value = "cursor" },
-                { label = "Open macros", value = "window" },
-            },
-            function() return db.macroMaker.afterCreate end,
-            function(v) db.macroMaker.afterCreate = v end, 120)
 
-        local generate = CreateButton(p, "Generate Mouseover Macro", 0, -158, 240, 30, function()
-            if not Module() then return end
-            local ok, msg = Module():CreateMouseoverMacro(selected and selected.name)
+        CreateSection(p, "Spell", -88)
+        pickA = CreateSpellPicker(p, 0, -112, 300, ListA, Update)
+        pickB = CreateSpellPicker(p, COL2, -112, 300, ListB, Update)
+        CreateCheckbox(p, "Put on cursor", 0, -158,
+            function() return db.macroMaker.putOnCursor end,
+            function(v) db.macroMaker.putOnCursor = v end)
+
+        local function Run(rankless)
+            local t = TypeInfo()
+            local a, b = pickA.pick, (t.key == "helpharm") and pickB.pick or nil
+            if rankless then a, b = Bare(a), Bare(b) end
+            local ok, msg = Module():CreateTypedMacro(t.key, a, b)
             status:SetText(msg or "")
             SetColor(status, ok and C.accent or C.muted)
-        end)
-        generate:SetFrameLevel(p:GetFrameLevel() + 1)
+        end
 
-        status = Text(p, "JFS_FontBody", 0, -200)
+        generate = CreateButton(p, "Generate Macro", 0, -196, 180, 38, function() Run(false) end, true)
+        highest = CreateButton(p, "Highest Rank", 190, -196, 150, 38, function() Run(true) end, true)
+        CreateButton(p, "Cooldown Combo Macro Creator", 350, -196, 274, 38, function()
+            if not OpenComboWindow(db) then
+                status:SetText("Can't open this in combat.")
+                SetColor(status, C.muted)
+            end
+        end, true)
+
+        status = Text(p, "JFS_FontBody", 0, -246)
         status:SetWidth(PAGE_W)
 
-        CreateSection(p, "Preview", -236)
-        preview = Text(p, "JFS_FontBody", 0, -260)
+        CreateSection(p, "Preview", -280)
+        preview = Text(p, "JFS_FontBody", 0, -304)
         preview:SetWidth(PAGE_W)
         preview:SetJustifyV("TOP")
         SetColor(preview, C.muted)
 
+        -- Named Target needs to notice you changing target while the page is open.
+        local events = CreateFrame("Frame")
+        events:SetScript("OnEvent", function()
+            if TypeInfo().key == "target" then Update() end
+        end)
+
         -- Re-read the spellbook each time the page opens, so new spells show up.
         p:HookScript("OnShow", function()
-            spells = Module() and Module():GetHelpfulSpells() or {}
-            if selected then
-                local still = false
-                for _, s in ipairs(spells) do
-                    if s.name == selected.name then still = true break end
-                end
-                if not still then selected = nil end
-            end
-            list:Hide()
-            status:SetText("")
-            RefreshSelection()
+            spells = Module():GetSpells()
+            events:RegisterEvent("PLAYER_TARGET_CHANGED")
+            RefreshType()
         end)
-        p:HookScript("OnHide", function() list:Hide() end)
+        p:HookScript("OnHide", function() events:UnregisterAllEvents() end)
     end
 
     -- Page 7: Swing Timer
