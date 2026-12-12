@@ -1,6 +1,6 @@
 # JackiesForeverSuite - Handoff Document
 
-Updated 2026-12-12, end of session 5 (sessions 2 to 5 all happened on 2026-12-12). Read this fully before touching anything.
+Updated 2026-12-12, end of session 6 (sessions 2 to 6 all happened on 2026-12-12). Read this fully before touching anything. Session 6 added the Seal Twister module (section 5b). Session 6 changes are **not committed yet** (run `git status`; session 5 was committed). `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini, never commit it.
 
 ## 0. How to trust this document
 
@@ -11,7 +11,7 @@ Earlier handoffs were rewritten by several different AI sessions in a row, and s
 - **[old]** Carried over from earlier handoffs. Not re-checked in session 5. Treat as a lead, verify before relying on it.
 - **[untested]** Written and deployed, never seen working in the game.
 
-Nothing can be run here: there is no WoW and no Lua interpreter. What does exist (session 5): a **syntax and typo checker**, `tools/check-lua.js` (section 4). It parses every Lua file, reports accidental globals and locals used before they are declared. All 14 files passed after the last edit. That proves the files parse. It does not prove they work.
+Nothing can be run here: there is no WoW and no Lua interpreter. What does exist (session 5): a **syntax and typo checker**, `tools/check-lua.js` (section 4). It parses every Lua file, reports accidental globals and locals used before they are declared. All 15 files passed after the last edit (session 6). That proves the files parse. It does not prove they work.
 
 ---
 
@@ -23,9 +23,10 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 - Session 2: settings window redesign (Poppins font), more Dark UI coverage.
 - Session 3: combat taint fix (main action bar vanished in combat), stance outline, Mouseover Macros and Swing Timer modules, one icon per missing buff, pick-one buff groups, `/jfs`.
 - Session 4: cast bar module (four styles, latency slit, crafting queue), swing timer styles and color, settings cleanup, Window Mover taint source removed, player frame outline/dividers/dragon, tracker bar dark style, rounded icon outlines.
-- Session 5 (this one): see section 3.
+- Session 5: see section 3.
+- Session 6 (this one): the Seal Twister Echo icon row, written from a spec the user planned with a Gemini agent. See section 5b.
 
-Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, CastBar, FutureHooks (placeholder). The settings window opens with `/jfs` (advertised) or `/reindeer` (still works, deliberately no longer mentioned anywhere, see section 5). It refuses to open in combat but can always be closed.
+Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, CastBar, FutureHooks (placeholder). The settings window opens with `/jfs` (advertised) or `/reindeer` (still works, deliberately no longer mentioned anywhere, see section 5). It refuses to open in combat but can always be closed.
 
 The client is a modern retail-style engine (`NineSlice`, `MainActionBar`, `C_Spell`, `C_UnitAuras`) with Classic-era content [old]. `PlayerFrame` etc. use modern frame names with older spells.
 
@@ -115,6 +116,16 @@ Helpers: `AddBox`, `Text`, `CreateSection`, `CreateCheckbox`, `CreateButton`, `C
 
 ### Chat background (new, `DarkUI:ApplyChatBackground`) [code, untested]
 While Darkened Bars is on: for each chat window 1 to `NUM_CHAT_WINDOWS`, if it is not already black and opaque, call Blizzard's `FCF_SetWindowColor(frame, 0, 0, 0)` and `FCF_SetWindowAlpha(frame, 1)` (`CHAT_BG_ALPHA`). The original color and alpha are saved once in `JackiesForeverSuiteDB.darkUI.chatBackup[id]`. When Darkened Bars is turned off, the saved values are restored, but only if the window is still the black we set (so a hand-made change is never overwritten). Called from `DarkUI:ApplyChat`, so it runs with `ApplyAll`. Verified by reading Blizzard's source (Gethe mirror): `FCF_SetWindowColor(frame, r, g, b, doNotSave)`, `FCF_SetWindowAlpha(frame, alpha, doNotSave)` (also saves and sets `frame.oldAlpha`, which the chat fade uses), `FCF_GetChatWindowInfo(id)` returns name, size, r, g, b, a. The user's screenshots showed the target look: solid black chat with Blizzard's Color Picker at `000000`. History: an earlier addon-side approach (locking the texture color) was removed in session 2 because it made the chat fade look wrong; this version uses Blizzard's own setting so it should not.
+
+### 5b. Seal Twister module (session 6) [code]
+`Modules/SealTwister.lua`, listed in the `.toc` after SwingTimer. Defaults in `ns.defaults.sealTwister`: `enabled = true`, `requireTalent = false` (test mode: any Paladin), `glowThreshold = 3`, `redFlash = false`. Settings: a "Seal Twisting" section at the bottom of the Swing Timer page (Echo Tracker, Require Talent, Red Flash checkboxes, "Glow at stacks" slider 1 to 3).
+- A row of up to 3 icons (22 px) in our own frame, anchored `TOPLEFT` of `SwingTimerMainHandFrame` `BOTTOMLEFT`, 4 px down. Falls back to screen center (0, -150) if that frame is missing. It only anchors to Blizzard's frame, never moves it. Because the row is our own unprotected frame, `Show/Hide` is used and no combat deferral exists.
+- Echoes: auras whose name is in `ECHO_NAMES` (top of the file), one icon per stack, capped at 3. Glow = a bigger solid square behind the icon with an engine alpha animation (no `OnUpdate`); red flash = red and a faster pulse. Refresh is event driven: `UNIT_AURA` (player), `SPELLS_CHANGED`, `PLAYER_TALENT_UPDATE` and `PLAYER_SPECIALIZATION_CHANGED` (registered through `pcall` in case the client lacks them), `Blizzard_SwingTimer` loading, coalesced with a 0.1 s timer.
+- Gating: class must be PALADIN. With `requireTalent` on it also needs Retribution (spec index 3 through `C_SpecializationInfo.GetSpecialization` or `GetSpecialization`) and a learned spell from `ECHO_NAMES` (`C_Spell.GetSpellInfo(name) ~= nil`).
+- Helper slash command `/jfsseal` (not advertised): no argument lists the player's buffs and marks watched names with `*`; `/jfsseal test N` (0 to 3) shows N fake Echoes using the Seal of Righteousness icon (not saved).
+- **`ECHO_NAMES = { "Unsealed Wrath", "Twist of Light" }` is an UNCONFIRMED GUESS** copied from the Gemini spec. The Retribution spec index and spec API in this client are also unchecked. The talent is a level 40 thing and the user is level 36, so real Echoes cannot be seen yet.
+- `tools/check-lua.js` now allows the global `SLASH_JFSSEAL1`.
+- User feedback [user]: after `/jfsseal test`, "the icons look good". Whether it works on real auras is unknown.
 
 ### Other design facts still in force
 See section 8 (decisions). Tunables in `DarkUI.lua` [code]: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `BAR_GAP_FRAMES` = MultiBarBottomLeft, MultiBarBottomRight, StanceBar, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`.
@@ -212,7 +223,7 @@ Core/Config.lua             ns.defaults
 Core/BuffCatalog.lua        per-class buff list (44 entries use a group)
 Core/UI.lua                 settings window, /jfs, /reindeer, login message, Blizzard options panel button
 Media/                      Poppins-Regular.ttf, Poppins-SemiBold.ttf, OFL.txt, RoundBar.tga (cast/swing bars), Round.tga (settings window corners)
-Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, CastBar, FutureHooks
+Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, CastBar, FutureHooks
 ```
 Repo root also holds `HANDOFF.md`, `LICENSE`, `Branding/`, `tools/`, `.gitignore`. Load order is the `.toc` order (Init, Config, BuffCatalog, UI, then modules as listed above).
 
@@ -228,6 +239,7 @@ darkUI = { enabled = true, color = {0.18, 0.18, 0.22}, flatBars = true, classPor
     hideMacroText = false, hideGryphons = false, classColorFrames = true, eliteDragon = "none" },
 buffReminders = { enabled = true, iconSize = 44, point = "CENTER", relPoint = "CENTER", x = 0, y = 120, classBuffs = {} },
 swingTimer = { darkStyle = true, style = "dark", color = {0.68, 0.16, 0.16} },
+sealTwister = { enabled = true, requireTalent = false, glowThreshold = 3, redFlash = false },
 castBar = { enabled = true, unlocked = false, style = "classic", showLatency = true,
     color = {0.95, 0.75, 0.15}, point = "CENTER", relPoint = "CENTER", x = 0, y = -180 },
 windowMover = { enabled = true }, macroMaker = { perCharacter = true, afterCreate = "cursor" },
@@ -254,6 +266,7 @@ Session 4 player frame geometry from `/run` readouts: `PlayerFrame_GetHealthBarC
 - Implied only: the action bar combat fix (user never reported the bars vanishing again).
 
 ### Untested in game (written, deployed, never confirmed) [untested]
+Session 6: Seal Twister on real Echo auras (the icon row itself was seen with `/jfsseal test`; the Settings page controls, glow threshold, red flash and the talent/spec gating were not reported on); `/jfsseal` buff list.
 Session 5: everything in section 7's "Changed" table; the chat background; footer text and bold font; XP bottom text drop; button hover glow; the last palette values exactly as listed (the user saw earlier iterations and the final one only through the stripe/detail request).
 Session 4 visuals (unconfirmed): Classic, Dark Blizzard and Slim cast bar styles; crafting queue timer (depends on `C_TradeSkillUI.GetRemainingRecasts` existing in this client); interrupt look; latency ms text placement; swing timer fill color wheel and styles; player frame outline (8 offset copies), dividers (5 lines), dragon (flip and offsets are guesses); buff icon and reminder outlines (tinted rounded copy); tracker bar dark outline; Window Mover taint fix (needs a clean `!BugGrabber.lua` after play).
 Session 3 and older (unconfirmed): one icon per missing buff, Shift+drag moves the row; pick-one groups on the Buffs tab; `/jfs` combat lock; Mouseover Macros create/cursor/window/duplicate/cast; Bar Color wheel class buttons and Blackout button (fixed three times, last fix unconfirmed); micro menu alignment; mail icon, day/night dial, chat tabs/edit box/side buttons, zone header, LibDBIcon rings; Buffs tab spell icons; escape closes `/reindeer`.
@@ -279,12 +292,15 @@ Observed in sessions [old unless marked]:
 - No pushing to GitHub, no publishing a release, and no commits unless they say so. In session 5 they said "go" to the release, and "commit locally and push it to github" for the final batch. Each of those approvals covered only that action.
 - Dev loop: edit in the repo, deploy with robocopy, give a short summary with "what to check", wait for a screenshot or report. Fresh user language: "cute", "bright", "too modern". Their fursona palette exists as mood context only.
 - Model advice already given: Sonnet 5.5 at Medium effort for coding, Opus only for a bug Sonnet fails twice, fresh chat per bug, send exact error text.
+- Session 5 end [user]: the user also uses a Gemini agent (desktop app) to scope and plan features before bringing them here. Some requests may arrive as Gemini-written prompts or specs. Treat them as the user's request, but check any API, frame or event name in them against the source or a `/run` readout (decision: never guess frame names). A bundle of the addon for Gemini was made as `JackiesForeverSuite_bundle.txt` in the repo root; it is a throwaway upload file, not part of the addon, and must not be committed.
+- Session 5 end [user]: the user wants to be kept in the loop while work happens. Say what you are about to do and what you found in a few short plain sentences between tool calls (no line before every file, no long narration). Name surprises and unverified guesses as they come up, not only in the final summary. Do not burn tokens on filler.
 - Player facts: Paladin around level 36 [old]. Installed addons include BugSack/BugGrabber, EasyExperienceBar, PallyPower, Leatrix_Plus, Auctioneer suite, Polestar, RXPGuides, TomTom, WhatsTraining.
 
 ---
 
 ## 12. Next steps
 
+0. **Seal Twister:** when the user reaches level 40 with the talent, run `/jfsseal` while an Echo is saved, send the real aura names, fix `ECHO_NAMES`, then check Require Talent on and off. Also check the spec index and spec API (`/run print(GetSpecialization and GetSpecialization())`). Commit when the user says so.
 1. User runs a full game restart if they have not since `Round.tga` was added, then `/reload`, then checks: the chat background goes black when Darkened Bars is on and returns when it is off; the settings footer; the XP text distance; the buttons' hover glow. They send screenshots.
 2. Read `!BugGrabber.lua` for errors naming JackiesForeverSuite (especially anything from the new `Init.lua` error wrapper, `PickMacroName`, the tracker caching, and `FCF_SetWindowColor`).
 3. Work through the "Untested" list in section 10 in small batches, one fix at a time.

@@ -10,7 +10,7 @@ const fs = require('fs'), path = require('path');
 const luaparse = require('luaparse');
 
 const root = process.argv[2] || 'JackiesForeverSuite';
-const ALLOWED_GLOBAL_WRITES = new Set(['JackiesForeverSuiteDB', 'SLASH_JACKIESFOREVERSUITE1', 'SLASH_JACKIESFOREVERSUITE2']);
+const ALLOWED_GLOBAL_WRITES = new Set(['JackiesForeverSuiteDB', 'SLASH_JACKIESFOREVERSUITE1', 'SLASH_JACKIESFOREVERSUITE2', 'SLASH_JFSSEAL1']);
 
 function walk(dir, out) {
   for (const f of fs.readdirSync(dir)) {

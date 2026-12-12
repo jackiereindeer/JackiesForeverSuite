@@ -1324,6 +1324,21 @@ local function BuildSettingsWindow()
             },
             function() return db.castBar.style end,
             function(v) db.castBar.style = v; ApplyCast() end)
+
+        local function ApplySeal() if ns.modules.SealTwister then ns.modules.SealTwister:Apply() end end
+        CreateSection(p, "Seal Twisting", -312)
+        CreateCheckbox(p, "Echo Tracker", 0, -336,
+            function() return db.sealTwister.enabled end,
+            function(v) db.sealTwister.enabled = v; ApplySeal() end)
+        CreateCheckbox(p, "Require Talent", 0, -364,
+            function() return db.sealTwister.requireTalent end,
+            function(v) db.sealTwister.requireTalent = v; ApplySeal() end)
+        CreateCheckbox(p, "Red Flash", COL2, -336,
+            function() return db.sealTwister.redFlash end,
+            function(v) db.sealTwister.redFlash = v; ApplySeal() end)
+        CreateSlider(p, "Glow at stacks", COL2, -364, 1, 3, 1,
+            function() return db.sealTwister.glowThreshold end,
+            function(v) db.sealTwister.glowThreshold = v; ApplySeal() end)
     end
 
     SelectTab(1)

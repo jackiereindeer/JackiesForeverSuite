@@ -72,6 +72,12 @@ ns.defaults = {
         style = "dark",         -- "dark" (Dark Blizzard), "classic", "rounded"
         color = { r = 0.68, g = 0.16, b = 0.16 },   -- fill color (deep crimson)
     },
+    sealTwister = {
+        enabled = true,         -- icon row under the swing timer, one icon per saved Echo
+        requireTalent = false,  -- false = test mode: any Paladin, no Retribution or talent check
+        glowThreshold = 3,      -- glow once this many Echoes are saved (1 to 3)
+        redFlash = false,       -- red, faster pulse instead of the gold one
+    },
     castBar = {
         enabled = true,         -- our cast bar on, Blizzard's player cast bar off
         unlocked = false,       -- true = sample bar shown and draggable
