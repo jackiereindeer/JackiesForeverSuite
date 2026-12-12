@@ -14,6 +14,7 @@ ns.defaults = {
         disableScreenEffects = true,
         disableDrunkHaze = true,
         keepAudioSynced = true,
+        lootSparkles = false,
     },
     worldMap = {
         enabled = true,

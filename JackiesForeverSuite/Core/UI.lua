@@ -1164,6 +1164,9 @@ local function BuildSettingsWindow()
         CreateSegmented(p, "Hold to pause", COL2, -186, pauseKeys,
             function() return db.qol.questModifier end,
             function(v) db.qol.questModifier = v end, 70)
+        CreateCheckbox(p, "Quest Items Sparkle", 0, -218,
+            function() return db.qol.lootSparkles end,
+            function(v) db.qol.lootSparkles = v; ApplyCVars() end)
 
         CreateSection(p, "Camera & Screen", -242)
         CreateCheckbox(p, "Max Camera Zoom", 0, -266,

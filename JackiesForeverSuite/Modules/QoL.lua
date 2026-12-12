@@ -23,9 +23,60 @@ local function IsRepeatableWithCost()
     return (numItems > 0) or (money > 0)
 end
 
+-- Quest item loot sparkles. The client has a setting that draws the sparkle on
+-- lootable quest objects even when outline mode is off. We turn it on while the
+-- option is checked, remember the value it had before (only if we changed it),
+-- and put that value back when the option is unchecked.
+local SPARKLE_CVAR = "outlineModeShowLootEffectWhenDisabled"
+
+local function ReadCVar(name)
+    local get = (C_CVar and C_CVar.GetCVar) or GetCVar
+    if not get then return nil end
+    local ok, value = pcall(get, name)
+    if ok then return value end
+    return nil
+end
+
+local function WriteCVar(name, value)
+    local set = (C_CVar and C_CVar.SetCVar) or SetCVar
+    if not set then return end
+    pcall(set, name, value)
+end
+
+function QoL:ApplyLootSparkle()
+    local db = ns:GetDB().qol
+    if not db then return end
+
+    -- nil means this client has no such setting; do nothing.
+    local current = ReadCVar(SPARKLE_CVAR)
+    if current == nil then return end
+
+    -- Changes wait for PLAYER_REGEN_ENABLED, which calls this again.
+    if ns:IsCombatLocked() then return end
+
+    if db.enabled and db.lootSparkles then
+        if tonumber(current) ~= 1 then
+            if db.sparkleBackup == nil then
+                db.sparkleBackup = current
+            end
+            WriteCVar(SPARKLE_CVAR, "1")
+        end
+    elseif db.sparkleBackup ~= nil then
+        -- Restore only if the value is still the one we set.
+        if tonumber(current) == 1 then
+            WriteCVar(SPARKLE_CVAR, db.sparkleBackup)
+        end
+        db.sparkleBackup = nil
+    end
+end
+
 function QoL:ApplyCVars()
     local db = ns:GetDB().qol
-    if not db or not db.enabled then return end
+    if not db then return end
+
+    self:ApplyLootSparkle()
+
+    if not db.enabled then return end
 
     if db.maxCameraZoom then
         SetCVar("cameraDistanceMaxZoomFactor", db.cameraZoomFactor or 2.6)
@@ -47,6 +98,22 @@ end
 function QoL:OnEnable()
     self:ApplyCVars()
 end
+
+-- Re-apply sparkles after combat and when graphics settings change.
+local function ReapplySparkles()
+    if ns.modules and ns.modules.QoL then
+        ns.modules.QoL:ApplyLootSparkle()
+    end
+end
+
+ns:RegisterEvent("PLAYER_REGEN_ENABLED", ReapplySparkles)
+ns:RegisterEvent("DISPLAY_SIZE_CHANGED", ReapplySparkles)
+ns:RegisterEvent("UI_SCALE_CHANGED", ReapplySparkles)
+ns:RegisterEvent("CVAR_UPDATE", function(_, name)
+    if name == SPARKLE_CVAR or name == "graphicsOutlineMode" or name == "outlineMode" then
+        ReapplySparkles()
+    end
+end)
 
 -- Auto-Sell Junk & Auto-Repair
 ns:RegisterEvent("MERCHANT_SHOW", function()

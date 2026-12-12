@@ -1,6 +1,6 @@
 # JackiesForeverSuite - Handoff Document
 
-Updated 2026-12-12, end of session 7 (sessions 2 to 7 all happened on 2026-12-12). Read this fully before touching anything. Session 6 added the Seal Twister module (section 5b, committed). Session 7 rebuilt the Macros page and added the Cooldown Combo window (section 5c). Session 7 is committed locally, not pushed. `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini, never commit it.
+Updated 2026-12-12, end of session 8 (sessions 2 to 8 all happened on 2026-12-12). Session 8 added the Quest Items Sparkle option (section 5d). Read this fully before touching anything. Session 6 added the Seal Twister module (section 5b, committed). Session 7 rebuilt the Macros page and added the Cooldown Combo window (section 5c). Session 7 is committed locally, not pushed. `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini, never commit it.
 
 ## 0. How to trust this document
 
@@ -25,7 +25,8 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 - Session 4: cast bar module (four styles, latency slit, crafting queue), swing timer styles and color, settings cleanup, Window Mover taint source removed, player frame outline/dividers/dragon, tracker bar dark style, rounded icon outlines.
 - Session 5: see section 3.
 - Session 6: the Seal Twister Echo icon row, written from a spec the user planned with a Gemini agent. See section 5b.
-- Session 7 (this one): Macros page rebuilt (8 macro types, rank flyout, Highest Rank button) and a Cooldown Combo pop-out window, from two Gemini-written specs. See section 5c.
+- Session 7: Macros page rebuilt (8 macro types, rank flyout, Highest Rank button) and a Cooldown Combo pop-out window, from two Gemini-written specs. See section 5c.
+- Session 8 (this one): Quest Items Sparkle option on the QoL page, from a Gemini-written spec. See section 5d.
 
 Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, CastBar, FutureHooks (placeholder). The settings window opens with `/jfs` (advertised) or `/reindeer` (still works, deliberately no longer mentioned anywhere, see section 5). It refuses to open in combat but can always be closed.
 
@@ -139,6 +140,13 @@ Files: `Modules/MacroMaker.lua`, page 6 and the combo window in `Core/UI.lua`, `
 - **Combo window** (`JFSComboFrame`, `OpenComboWindow`): movable, clamped, Esc closes, refuses to open in combat. Ability picker, Off-GCD spell rows and Item rows (up to 4 each, trash-can button per row, a new empty row appears automatically when the last one is filled, no Add buttons), gear checkboxes. Body order: `#showtooltip <Ability>`, off-GCD `/cast`, `/use <slotID>`, `/use <item name>`, `/cast <Ability>`. 255-character limit is checked. Items come from `GetBagItems()` (bags 0 to `NUM_TOTAL_EQUIPPED_BAG_SLOTS`, items with a use effect via `GetItemSpell`).
 - **GCD check** (`IsOnGCD`, `CheckGCD`): uses `C_Spell.GetSpellBaseCooldown` or global `GetSpellBaseCooldown` (pcall, second return = GCD ms), else the live cooldown duration; warns but does not block Generate. **[untested]** Neither base-cooldown function is in the API docs mirror, so the warning may never fire.
 - Macro creation is refused in combat (`MakeMacro`).
+
+### 5d. Quest Items Sparkle (session 8) [code]
+Files: `Modules/QoL.lua` (`QoL:ApplyLootSparkle`), `ns.defaults.qol.lootSparkles = false` in `Config.lua`, checkbox "Quest Items Sparkle" under Questing on page 1 of `UI.lua`.
+- Manages the CVar `outlineModeShowLootEffectWhenDisabled` (name came from a Gemini-written spec). Checked: set it to 1, saving the previous value in `db.qol.sparkleBackup` only if we changed it. Unchecked (or QoL module off): restore the saved value, but only if the CVar is still the 1 we set. If `GetCVar` returns nil (no such setting in this client) it does nothing.
+- Nothing changes in combat; `PLAYER_REGEN_ENABLED` re-applies. Also re-applies on `DISPLAY_SIZE_CHANGED`, `UI_SCALE_CHANGED`, `CVAR_UPDATE` (sparkle CVar, `graphicsOutlineMode`, `outlineMode`), and through `ApplyCVars` on login and zone-in. No `OnUpdate`.
+- `graphicsOutlineMode` is deliberately not changed (it would override the player's graphics choice). If sparkles do not show, that is the first thing to try.
+- [user] After ticking the box, `/run print(GetCVar("outlineModeShowLootEffectWhenDisabled"))` printed `1`, so the CVar exists in this client. Whether sparkles actually appear on quest objects, and whether the restore on untick works, is not reported. Sparkles may need a full game restart, not just `/reload`.
 
 ### Other design facts still in force
 See section 8 (decisions). Tunables in `DarkUI.lua` [code]: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `BAR_GAP_FRAMES` = MultiBarBottomLeft, MultiBarBottomRight, StanceBar, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`.
@@ -279,6 +287,7 @@ Session 4 player frame geometry from `/run` readouts: `PlayerFrame_GetHealthBarC
 - Implied only: the action bar combat fix (user never reported the bars vanishing again).
 
 ### Untested in game (written, deployed, never confirmed) [untested]
+Session 8: section 5d beyond the CVar reading 1 (sparkles visible on quest objects, restore on untick, combat deferral, whether a full restart is needed).
 Session 7: all of section 5c (rank flyout and whether ranks exist, Highest Rank button, Help/Harm and Named Target gating, Put on cursor, combo window rows and trash buttons, bag item list, GCD warning, button look).
 Session 6: Seal Twister on real Echo auras (the icon row itself was seen with `/jfsseal test`; the Settings page controls, glow threshold, red flash and the talent/spec gating were not reported on); `/jfsseal` buff list.
 Session 5: everything in section 7's "Changed" table; the chat background; footer text and bold font; XP bottom text drop; button hover glow; the last palette values exactly as listed (the user saw earlier iterations and the final one only through the stripe/detail request).
