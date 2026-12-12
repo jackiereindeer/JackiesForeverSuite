@@ -7,6 +7,7 @@
 
 Core\Init.lua
 Core\Config.lua
+Core\BuffCatalog.lua
 Core\UI.lua
 Modules\QoL.lua
 Modules\WorldMap.lua

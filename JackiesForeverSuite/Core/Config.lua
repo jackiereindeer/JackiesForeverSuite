@@ -27,9 +27,10 @@ ns.defaults = {
         enabled = true,
         mode = "XP", -- "XP", "REP", "HONOR", "RANK"
         locked = false,
-        width = 480,
-        height = 20,
-        fontSize = 11,
+        layoutVersion = 2, -- bumped when the default size changes; see TrackerBar:OnInit
+        width = 640,
+        height = 30,
+        fontSize = 22,
         fontOutline = "OUTLINE",
         texture = "Flat", -- "Flat", "Blizzard", "Minimal"
         hideBlizzardXP = true,
@@ -43,12 +44,12 @@ ns.defaults = {
     },
     darkUI = {
         enabled = true,
-        blackoutMode = false,
         color = { r = 0.18, g = 0.18, b = 0.22 },
         flatBars = true,
         classPortraits = true,
         hideHotkeys = false,
         hideMacroText = false,
+        hideGryphons = false,
     },
     windowMover = {
         enabled = true,
@@ -61,17 +62,9 @@ ns.defaults = {
         relPoint = "CENTER",
         x = 0,
         y = 120,
-        classBuffs = {
-            PALADIN = { "Blessing of Might", "Retribution Aura" },
-            PRIEST  = { "Power Word: Fortitude", "Divine Spirit" },
-            MAGE    = { "Arcane Intellect", "Ice Armor" },
-            DRUID   = { "Mark of the Wild", "Thorns" },
-            WARRIOR = { "Battle Shout" },
-            WARLOCK = { "Demon Armor" },
-            SHAMAN  = { "Lightning Shield" },
-            HUNTER  = { "Aspect of the Hawk" },
-            ROGUE   = {},
-        },
+        -- Filled in per class from the checkboxes on the Buffs tab. Left empty
+        -- here because merging defaults would put removed entries back on reload.
+        classBuffs = {},
     },
     future = {
         swingTimerPlaceholder = false,

@@ -123,6 +123,9 @@ local function BuildSettingsWindow()
     })
     mainFrame:SetBackdropColor(0.08, 0.08, 0.10, 0.95)
     mainFrame:SetBackdropBorderColor(0.45, 0.30, 0.75, 1)
+
+    -- Frames listed here close when Escape is pressed.
+    table.insert(UISpecialFrames, "JackiesForeverSuiteFrame")
     mainFrame:Hide()
 
     local title = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -267,7 +270,7 @@ local function BuildSettingsWindow()
         CreateSlider(p, "Bar Height", 260, -96, 12, 40, 1,
             function() return db.tracker.height end,
             function(v) db.tracker.height = v; if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end)
-        CreateSlider(p, "Font Size", 16, -146, 8, 18, 1,
+        CreateSlider(p, "Font Size", 16, -146, 8, 32, 1,
             function() return db.tracker.fontSize end,
             function(v) db.tracker.fontSize = v; if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end)
         CreateCycleButton(p, "Font Outline:", 260, -150,
@@ -298,29 +301,91 @@ local function BuildSettingsWindow()
     -- Tab 4: Dark UI
     do
         local p = panels[4]
-        CreateCheckbox(p, "Enable SUI Dark UI Module", 16, -14,
+        CreateCheckbox(p, "Darkened Bars", 16, -14,
             function() return db.darkUI.enabled end,
             function(v) db.darkUI.enabled = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end end)
-        CreateCheckbox(p, "Blackout Mode (Pure Dark Preset)", 16, -44,
-            function() return db.darkUI.blackoutMode end,
-            function(v) db.darkUI.blackoutMode = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end end)
-        CreateButton(p, "Pick Dark Tint Color", 16, -80, 155, 24, function()
+
+        -- Bar color: a preview swatch, one button that opens the color wheel,
+        -- and a box where a hex code can be typed or pasted.
+        local swatchFrame = p:CreateTexture(nil, "BACKGROUND")
+        swatchFrame:SetSize(26, 26)
+        swatchFrame:SetPoint("TOPLEFT", 16, -58)
+        swatchFrame:SetColorTexture(0.5, 0.5, 0.5, 1)
+
+        local swatch = p:CreateTexture(nil, "ARTWORK")
+        swatch:SetSize(22, 22)
+        swatch:SetPoint("CENTER", swatchFrame, "CENTER")
+
+        local hexLbl = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        hexLbl:SetPoint("TOPLEFT", 184, -63)
+        hexLbl:SetText("Hex:")
+
+        local hexBox = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
+        hexBox:SetSize(80, 24)
+        hexBox:SetPoint("TOPLEFT", 222, -57)
+        hexBox:SetAutoFocus(false)
+        hexBox:SetMaxLetters(7)
+
+        local hexHint = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        hexHint:SetPoint("TOPLEFT", 18, -92)
+        hexHint:SetText("Type or paste a hex code (like #1A1A1A) and press Enter.")
+
+        local function ColorToHex(c)
+            return string.format("#%02X%02X%02X",
+                math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5))
+        end
+
+        local function RefreshBarColor()
             local c = db.darkUI.color
-            local info = {
+            swatch:SetColorTexture(c.r, c.g, c.b, 1)
+            hexBox:SetText(ColorToHex(c))
+        end
+
+        local function SetBarColor(r, g, b)
+            db.darkUI.color = { r = r, g = g, b = b }
+            RefreshBarColor()
+            if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end
+        end
+
+        local function ApplyHexText(text)
+            local hex = string.gsub(text or "", "[#%s]", "")
+            if string.len(hex) == 6 and string.find(hex, "^%x+$") then
+                SetBarColor(
+                    tonumber(string.sub(hex, 1, 2), 16) / 255,
+                    tonumber(string.sub(hex, 3, 4), 16) / 255,
+                    tonumber(string.sub(hex, 5, 6), 16) / 255)
+                return true
+            end
+            return false
+        end
+
+        hexBox:SetScript("OnEnterPressed", function(self)
+            if not ApplyHexText(self:GetText()) then
+                RefreshBarColor()
+            end
+            self:ClearFocus()
+        end)
+        hexBox:SetScript("OnEscapePressed", function(self)
+            RefreshBarColor()
+            self:ClearFocus()
+        end)
+
+        CreateButton(p, "Bar Color", 50, -57, 120, 26, function()
+            local c = db.darkUI.color
+            ColorPickerFrame:SetupColorPickerAndShow({
                 r = c.r, g = c.g, b = c.b,
                 swatchFunc = function()
                     local r, g, b = ColorPickerFrame:GetColorRGB()
-                    db.darkUI.color = { r = r, g = g, b = b }
-                    db.darkUI.blackoutMode = false
-                    if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end
+                    SetBarColor(r, g, b)
                 end,
                 cancelFunc = function(prev)
-                    db.darkUI.color = { r = prev.r, g = prev.g, b = prev.b }
-                    if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end
+                    SetBarColor(prev.r, prev.g, prev.b)
                 end,
-            }
-            ColorPickerFrame:SetupColorPickerAndShow(info)
+            })
         end)
+
+        p:HookScript("OnShow", RefreshBarColor)
+
         CreateCheckbox(p, "Flat Status Bar Textures (Unit Frames & Castbars)", 16, -120,
             function() return db.darkUI.flatBars end,
             function(v) db.darkUI.flatBars = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end end)
@@ -333,6 +398,9 @@ local function BuildSettingsWindow()
         CreateCheckbox(p, "Hide Action Bar Macro Name Text", 16, -210,
             function() return db.darkUI.hideMacroText end,
             function(v) db.darkUI.hideMacroText = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyActionBarText() end end)
+        CreateCheckbox(p, "Hide Action Bar Gryphons & Empty Slot Art", 16, -240,
+            function() return db.darkUI.hideGryphons end,
+            function(v) db.darkUI.hideGryphons = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyGryphons() end end)
     end
 
     -- Tab 5: Window Mover
@@ -362,52 +430,89 @@ local function BuildSettingsWindow()
     -- Tab 6: Buff Reminders
     do
         local p = panels[6]
+        local function Module() return ns.modules.BuffReminders end
+
         CreateCheckbox(p, "Enable Per-Class Missing Buff Reminders", 16, -14,
             function() return db.buffReminders.enabled end,
-            function(v) db.buffReminders.enabled = v; if ns.modules.BuffReminders then ns.modules.BuffReminders:UpdateState() end end)
+            function(v) db.buffReminders.enabled = v; if Module() then Module():UpdateState() end end)
 
         local _, classFile = UnitClass("player")
+        local catalog = (ns.buffCatalog and ns.buffCatalog[classFile]) or {}
+
         local infoLbl = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        infoLbl:SetPoint("TOPLEFT", 18, -50)
-        infoLbl:SetText("Watched Self-Buffs for " .. (classFile or "Player") .. ":")
+        infoLbl:SetPoint("TOPLEFT", 18, -48)
+        if #catalog > 0 then
+            infoLbl:SetText((classFile or "Player") .. ": check the buffs you want reminders for. Gray = not learned yet.")
+        else
+            infoLbl:SetText((classFile or "Player") .. ": no built-in buff list for this class. Add buffs by name below.")
+        end
 
-        local listText = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        listText:SetPoint("TOPLEFT", 18, -74)
-        listText:SetWidth(560)
-        listText:SetJustifyH("LEFT")
+        -- One checkbox per buff, three columns.
+        local COLUMNS, COLUMN_WIDTH, ROW_HEIGHT = 3, 196, 24
+        local checks = {}
+        for i, entry in ipairs(catalog) do
+            local col = (i - 1) % COLUMNS
+            local row = math.floor((i - 1) / COLUMNS)
+            local cb = CreateCheckbox(p, entry.name, 12 + col * COLUMN_WIDTH, -68 - row * ROW_HEIGHT,
+                function() return Module() and Module():IsWatched(classFile, entry.name) or false end,
+                function(v)
+                    if Module() then
+                        Module():SetWatched(classFile, entry.name, v)
+                        Module():UpdateState()
+                    end
+                end)
+            checks[#checks + 1] = { cb = cb, name = entry.name }
+        end
 
-        local function RefreshList()
-            local list = db.buffReminders.classBuffs[classFile] or {}
-            if #list == 0 then
-                listText:SetText("|cff888888(None configured)|r")
+        local customLbl = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        customLbl:SetPoint("TOPLEFT", 18, -296)
+        customLbl:SetText("Custom buffs (exact spell name, for anything not listed above):")
+
+        local customText = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        customText:SetPoint("TOPLEFT", 18, -314)
+        customText:SetWidth(560)
+        customText:SetJustifyH("LEFT")
+        customText:SetJustifyV("TOP")
+
+        local function RefreshAll()
+            local mod = Module()
+            for _, c in ipairs(checks) do
+                c.cb:SetChecked(mod and mod:IsWatched(classFile, c.name) or false)
+                if mod and mod:IsLearned(c.name) then
+                    c.cb.Text:SetTextColor(1, 1, 1)
+                else
+                    c.cb.Text:SetTextColor(0.5, 0.5, 0.5)
+                end
+            end
+            local custom = mod and mod:GetCustom(classFile) or {}
+            if #custom == 0 then
+                customText:SetText("|cff888888(None)|r")
             else
-                listText:SetText("• " .. table.concat(list, "\n• "))
+                customText:SetText(table.concat(custom, ", "))
             end
         end
-        p:HookScript("OnShow", RefreshList)
+        p:HookScript("OnShow", RefreshAll)
 
         local editBox = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
         editBox:SetSize(220, 24)
-        editBox:SetPoint("TOPLEFT", 20, -230)
+        editBox:SetPoint("TOPLEFT", 20, -348)
         editBox:SetAutoFocus(false)
 
-        CreateButton(p, "Add Buff", 250, -230, 90, 24, function()
+        CreateButton(p, "Add Buff", 250, -348, 90, 24, function()
             local name = strtrim(editBox:GetText() or "")
-            if name ~= "" then
-                db.buffReminders.classBuffs[classFile] = db.buffReminders.classBuffs[classFile] or {}
-                table.insert(db.buffReminders.classBuffs[classFile], name)
+            if name ~= "" and Module() then
+                Module():AddBuff(classFile, name)
                 editBox:SetText("")
-                RefreshList()
-                if ns.modules.BuffReminders then ns.modules.BuffReminders:UpdateState() end
+                RefreshAll()
+                Module():UpdateState()
             end
         end)
 
-        CreateButton(p, "Remove Last", 346, -230, 100, 24, function()
-            local list = db.buffReminders.classBuffs[classFile]
-            if list and #list > 0 then
-                table.remove(list)
-                RefreshList()
-                if ns.modules.BuffReminders then ns.modules.BuffReminders:UpdateState() end
+        CreateButton(p, "Remove Last Custom", 346, -348, 140, 24, function()
+            if Module() then
+                Module():RemoveLastCustom(classFile)
+                RefreshAll()
+                Module():UpdateState()
             end
         end)
     end

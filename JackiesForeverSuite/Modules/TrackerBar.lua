@@ -13,6 +13,14 @@ local TEXTURES = {
     Minimal = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill",
 }
 
+-- XP bar colors: dark blue = XP gained, light blue = rested, yellow = XP from
+-- completed quests (the same yellow as the "?" over a quest giver).
+local XP_COLORS = {
+    gained = { 0.10, 0.27, 0.80, 0.95 },
+    rested = { 0.45, 0.75, 1.00, 0.85 },
+    quest  = { 1.00, 0.82, 0.00, 0.95 },
+}
+
 local barFrame
 local timeThisLevel = 0
 local sessionXP, sessionRep, sessionHonor, sessionRankPts = 0, 0, 0, 0
@@ -155,17 +163,17 @@ local function BuildBar()
     barFrame.restedBar = CreateFrame("StatusBar", nil, barFrame)
     barFrame.restedBar:SetAllPoints()
     barFrame.restedBar:SetFrameLevel(barFrame:GetFrameLevel() + 1)
-    barFrame.restedBar:SetStatusBarColor(0.20, 0.55, 1.0, 0.55)
+    barFrame.restedBar:SetStatusBarColor(unpack(XP_COLORS.rested))
 
     barFrame.questBar = CreateFrame("StatusBar", nil, barFrame)
     barFrame.questBar:SetAllPoints()
     barFrame.questBar:SetFrameLevel(barFrame:GetFrameLevel() + 2)
-    barFrame.questBar:SetStatusBarColor(1.0, 0.68, 0.12, 0.80)
+    barFrame.questBar:SetStatusBarColor(unpack(XP_COLORS.quest))
 
     barFrame.mainBar = CreateFrame("StatusBar", nil, barFrame)
     barFrame.mainBar:SetAllPoints()
     barFrame.mainBar:SetFrameLevel(barFrame:GetFrameLevel() + 3)
-    barFrame.mainBar:SetStatusBarColor(0.55, 0.24, 1.0, 0.95)
+    barFrame.mainBar:SetStatusBarColor(unpack(XP_COLORS.gained))
 
     local textLayer = CreateFrame("Frame", nil, barFrame)
     textLayer:SetAllPoints()
@@ -238,7 +246,7 @@ function TrackerBar:Refresh()
         local rested = GetXPExhaustion() or 0
         local questXP = GetCompletedQuestXP()
 
-        f.mainBar:SetStatusBarColor(0.55, 0.24, 1.0, 0.95)
+        f.mainBar:SetStatusBarColor(unpack(XP_COLORS.gained))
         f.mainBar:SetMinMaxValues(0, max)
         f.mainBar:SetValue(cur)
 
@@ -262,7 +270,8 @@ function TrackerBar:Refresh()
         f.barCenter:SetText(string.format("%d / %d (%d)", cur, max, rem))
         f.barRight:SetText(string.format("%.1f%% (%.1f%%)", curPct, projPct))
         f.bottomLeft:SetText(string.format("Leveling in: %s (%d XP/Hour)", FormatDuration(ttl), math.floor(xpPerHour)))
-        f.bottomRight:SetText(string.format("Completed: %.1f%% - Rested: %.1f%%", compPct, restPct))
+        f.bottomRight:SetText(string.format(
+            "|cffFFD100Completed: %.1f%%|r - |cff73BFFFRested: %.1f%%|r", compPct, restPct))
 
     elseif db.mode == "REP" then
         f.questBar:Hide()
@@ -347,6 +356,18 @@ function TrackerBar:Refresh()
         f.barRight:SetText(string.format("%.1f%%", pct))
         f.bottomLeft:SetText(string.format("Rank Points: +%d (%d/Hour)", sessionRankPts, math.floor(rph)))
         f.bottomRight:SetText("Max Rank 14: 24,750")
+    end
+end
+
+-- Saved settings from before the bigger default (fonts 2x) keep the old small
+-- size, so they are upgraded once. New installs already start at the new size.
+function TrackerBar:OnInit()
+    local db = ns:GetDB().tracker
+    if not db.layoutVersion or db.layoutVersion < 2 then
+        db.fontSize = math.min(32, (db.fontSize or 11) * 2)
+        db.height = math.max(db.height or 20, 30)
+        db.width = math.max(db.width or 480, 640)
+        db.layoutVersion = 2
     end
 end
 
