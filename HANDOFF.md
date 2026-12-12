@@ -31,15 +31,7 @@ The client is a **modern retail-style engine** (`NineSlice`, `MainActionBar`, `M
 Other addons are installed next to it in the AddOns folder (for example `EasyExperienceBar`). They are readable and useful as references (copy a color, see how another addon does something).
 
 ### Git state
-Local commits on `main`, **none pushed** (the user has never asked for a push). The five below existed after session 3; session 4 added one more on top (newest, see `git log`):
-```
-a6be3a8 Fix action bar combat taint, add Mouseover Macros and Swing Timer modules   (session 3, all code)
-704397f Redesign settings window, add Poppins font, expand Dark UI
-33c901b Add session handoff notes
-d6637d7 Dark UI polish, Buffs tab rebuild, tracker bar restyle
-ac92444 Add files via upload
-```
-All session 3 code is in `a6be3a8`. All session 4 work and this HANDOFF update are in the newest commit, made at the end of session 4. At the end of session 4 the user asked to "get ready to push to GitHub online": the repo was prepared (remote checked) but **not pushed**; wait for them to say push explicitly. Do not commit or push unless the user says so. When they say "push locally" or "commit" they mean a **local commit**; push to GitHub only when they explicitly say push to GitHub.
+Branch `main`, remote `origin` = `https://github.com/jackiereindeer/JackiesForeverSuite.git`. Everything through the end of session 4 is pushed: `92c27a4` (cast bar, settings cleanup, WindowMover taint fix) and `245bffb` (swing timer styles, rounded buff outlines, player frame outline/dividers/dragon, tracker bar dark style), plus a small follow-up commit with this handoff text. Check `git log -3` and `git status` to confirm. Do not commit or push again unless the user says so. "Commit" means a local commit; push to GitHub only when they say push.
 
 PowerShell gotcha: `git commit -F - @'...'@` does not work (the here-string becomes a pathspec). Write the message to a file in the scratchpad and use `git commit -F <file>`.
 
@@ -375,6 +367,15 @@ Session-specific:
 - Model guidance already given: Sonnet 5.5 at Medium effort for coding; Opus only for a bug Sonnet fails twice; Haiku for prompt drafting. Fresh chat per bug, send exact error text, keep `CLAUDE.md` short.
 
 ---
+
+## 7b. OPEN QUESTIONS the user asked that are STILL UNANSWERED (answer these first in the new chat)
+The user asked in session 4: "tell me the easiest way that i can distribute this with friends. can i put it on curse? are there any legal implications considering this addon was made with ai and a lot of the prompts said 'copy x addon or how x addon does it'?" Not answered yet. Plan:
+1. Easiest sharing: a GitHub Release zip with a top-level `JackiesForeverSuite` folder (exclude CLAUDE.md and NOTES.md). Friends unzip into `...\_forever_\Interface\AddOns`. The repo root also has HANDOFF.md and a subfolder, so plain "Download ZIP" is confusing. Check whether the repo is public. Ask before publishing a release.
+2. CurseForge: not sure "WoW: Forever" (Interface 16001) is a game version they support. Say so and tell the user to check.
+3. Legal, as non-legal-advice: Blizzard's UI add-on policy (free, no obfuscation, no in-game monetization). Ideas and features are not copyrightable but copied code is, so audit for verbatim copying (the session 1 baseline came from another AI, provenance unknown). Many addons are All Rights Reserved or GPL. Poppins is OFL (OFL.txt bundled). RoundBar.tga was generated here. Blizzard art is referenced by path, not redistributed. AI-generated code may have weak copyright, so pick a license (e.g. MIT) knowing enforceability is limited. Offer to scan the repo against locally installed addons for copied code.
+
+## 7c. Unverified session 4 visuals (user has not confirmed in game)
+Buff reminder and Dark UI buff outlines (tinted rounded copy of the icon), player frame outline (8 offset copies, 2.5px), player frame black dividers (5 lines; left line may overlap the portrait ring, plate reach 14px is a guess), player frame dragon (flip and offset untested), tracker bar dark outline. Also untested: crafting queue timer, Classic/Dark Blizzard/Slim cast styles, swing timer styles. Expect thickness/position tweaks as feedback. Python is not installed here; use Edit/Bash/PowerShell for file edits.
 
 ## 8. What the new Claude should do first
 
