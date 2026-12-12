@@ -530,35 +530,35 @@ end
 
 -- Dark outline on each buff icon (buff icons have no border of their own).
 -- Width in pixels; raise it for a heavier line.
-local BUFF_BORDER_THICKNESS = 1
+local BUFF_BORDER_THICKNESS = 2
 local buffBorders = {}
 
+-- The outline is a slightly bigger copy of the icon itself, tinted dark and drawn
+-- behind it. The icon art has rounded corners, so the copy has the same rounded
+-- shape and the outline follows it instead of forming a hard square.
 local function GetIconBorder(button, icon)
-    local edges = buffBorders[button]
-    if edges then return edges end
+    local copy = buffBorders[button]
+    if copy then return copy end
 
-    -- A thin line drawn on the icon's own edge (not outside it), so it reads as
-    -- the icon's border instead of a box around it.
     local t = BUFF_BORDER_THICKNESS
-    edges = {}
-    for i = 1, 4 do
-        edges[i] = button:CreateTexture(nil, "OVERLAY", nil, 7)
-    end
-    edges[1]:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
-    edges[1]:SetPoint("TOPRIGHT", icon, "TOPRIGHT", 0, 0)
-    edges[1]:SetHeight(t)
-    edges[2]:SetPoint("BOTTOMLEFT", icon, "BOTTOMLEFT", 0, 0)
-    edges[2]:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 0, 0)
-    edges[2]:SetHeight(t)
-    edges[3]:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
-    edges[3]:SetPoint("BOTTOMLEFT", icon, "BOTTOMLEFT", 0, 0)
-    edges[3]:SetWidth(t)
-    edges[4]:SetPoint("TOPRIGHT", icon, "TOPRIGHT", 0, 0)
-    edges[4]:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 0, 0)
-    edges[4]:SetWidth(t)
+    copy = button:CreateTexture(nil, "BACKGROUND", nil, -8)
+    copy:SetPoint("TOPLEFT", icon, "TOPLEFT", -t, t)
+    copy:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", t, -t)
+    copy:SetDesaturated(true)   -- so the tint below gives one flat dark color
 
-    buffBorders[button] = edges
-    return edges
+    local function Mirror()
+        local tex = ns:SafeValue(icon:GetTexture())
+        if tex then
+            copy:SetTexture(tex)
+            copy:SetTexCoord(icon:GetTexCoord())
+        end
+    end
+    Mirror()
+    -- Blizzard changes the icon when the buff changes; keep the copy in step.
+    hooksecurefunc(icon, "SetTexture", Mirror)
+
+    buffBorders[button] = copy
+    return copy
 end
 
 function DarkUI:ApplyBuffBorders()
@@ -572,10 +572,9 @@ function DarkUI:ApplyBuffBorders()
     for _, button in ipairs({ container:GetChildren() }) do
         local icon = button.Icon
         if icon and button.CreateTexture and (on or buffBorders[button]) then
-            for _, edge in ipairs(GetIconBorder(button, icon)) do
-                edge:SetColorTexture(r * s, g * s, b * s, 1)
-                edge:SetAlpha(on and 1 or 0)
-            end
+            local ring = GetIconBorder(button, icon)
+            ring:SetVertexColor(r * s, g * s, b * s, 1)
+            ring:SetAlpha(on and 1 or 0)
         end
     end
 end
@@ -860,7 +859,8 @@ function DarkUI:ApplyClassColorFrame()
         -- Lives on the same frame as the frame art (FrameTexture), on the lowest
         -- layer, so the art's border sits on top and the color only shows
         -- through the clear name box.
-        classNameBg = container:CreateTexture(nil, "BACKGROUND", nil, -8)
+        -- Sublevel -7 so the player frame outline (-8) always draws underneath it.
+        classNameBg = container:CreateTexture(nil, "BACKGROUND", nil, -7)
     end
     local s = CLASS_NAME_SHADE
     classNameBg:SetColorTexture(c.r * s, c.g * s, c.b * s, 1)
@@ -871,6 +871,204 @@ function DarkUI:ApplyClassColorFrame()
     classNameBg:SetPoint("BOTTOMRIGHT", health, "TOPRIGHT", 0, 0)
     classNameBg:SetHeight(CLASS_NAME_HEIGHT)
     classNameBg:Show()
+end
+
+-- Dark outline around the player frame. It is made from copies of the frame's own
+-- art (PlayerFrameContainer.FrameTexture), each shifted a couple of pixels in a
+-- different direction, tinted dark and drawn behind it. Together the copies
+-- form an outline that follows the frame's real shape (portrait ring, name box,
+-- bars) instead of a plain rectangle.
+local PLAYER_OUTLINE_THICKNESS = 2.5
+local playerOutline            -- the 8 copies
+local playerOutlineHooked
+
+local OUTLINE_DIRECTIONS = {
+    { -1, 1 }, { 0, 1 }, { 1, 1 },
+    { -1, 0 },           { 1, 0 },
+    { -1, -1 }, { 0, -1 }, { 1, -1 },
+}
+
+-- Gives every copy the same picture as the frame art currently shows.
+local function SyncPlayerOutline(frameTex)
+    if not playerOutline then return end
+    local atlas = ns:SafeValue(frameTex.GetAtlas and frameTex:GetAtlas())
+    for _, copy in ipairs(playerOutline) do
+        if atlas then
+            copy:SetAtlas(atlas)
+        else
+            local file = ns:SafeValue(frameTex:GetTexture())
+            if file then
+                copy:SetTexture(file)
+                copy:SetTexCoord(frameTex:GetTexCoord())
+            end
+        end
+    end
+end
+
+function DarkUI:ApplyPlayerOutline()
+    local container = ResolvePath("PlayerFrame.PlayerFrameContainer")
+    local frameTex = container and container.FrameTexture
+    if not frameTex then return end
+
+    if not playerOutline then
+        playerOutline = {}
+        local t = PLAYER_OUTLINE_THICKNESS
+        for i, d in ipairs(OUTLINE_DIRECTIONS) do
+            local copy = container:CreateTexture(nil, "BACKGROUND", nil, -8)
+            copy:SetPoint("TOPLEFT", frameTex, "TOPLEFT", d[1] * t, d[2] * t)
+            copy:SetPoint("BOTTOMRIGHT", frameTex, "BOTTOMRIGHT", d[1] * t, d[2] * t)
+            copy:SetDesaturated(true)   -- so the tint gives one flat dark color
+            playerOutline[i] = copy
+        end
+    end
+    SyncPlayerOutline(frameTex)
+
+    -- The frame art can change (vehicle, different power bar); keep the copies in step.
+    if not playerOutlineHooked then
+        playerOutlineHooked = true
+        local function resync() SyncPlayerOutline(frameTex) end
+        hooksecurefunc(frameTex, "SetAtlas", resync)
+        hooksecurefunc(frameTex, "SetTexture", resync)
+    end
+
+    local on = IsDarkened()
+    local r, g, b = GetDarkColor()
+    local s = GetBarStrength()
+    for _, copy in ipairs(playerOutline) do
+        copy:SetVertexColor(r * s, g * s, b * s, 1)
+        copy:SetAlpha(on and 1 or 0)
+    end
+end
+
+-- Tracker (XP) bar: dark frame with a thicker outline that follows the Dark UI color.
+-- The bar is a plain rectangle, so four edge lines just outside it are enough.
+local TRACKER_OUTLINE_THICKNESS = 2
+local trackerOutline
+
+function DarkUI:ApplyTrackerBar()
+    local bar = _G.JackiesForeverSuiteTrackerBar
+    if not bar then return end
+
+    if not trackerOutline then
+        local t = TRACKER_OUTLINE_THICKNESS
+        trackerOutline = {}
+        for i = 1, 4 do trackerOutline[i] = bar:CreateTexture(nil, "BACKGROUND", nil, -8) end
+        trackerOutline[1]:SetPoint("TOPLEFT", bar, "TOPLEFT", -t, t)
+        trackerOutline[1]:SetPoint("TOPRIGHT", bar, "TOPRIGHT", t, t)
+        trackerOutline[1]:SetHeight(t)
+        trackerOutline[2]:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", -t, -t)
+        trackerOutline[2]:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", t, -t)
+        trackerOutline[2]:SetHeight(t)
+        trackerOutline[3]:SetPoint("TOPLEFT", bar, "TOPLEFT", -t, 0)
+        trackerOutline[3]:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", -t, 0)
+        trackerOutline[3]:SetWidth(t)
+        trackerOutline[4]:SetPoint("TOPRIGHT", bar, "TOPRIGHT", t, 0)
+        trackerOutline[4]:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", t, 0)
+        trackerOutline[4]:SetWidth(t)
+    end
+
+    local on = IsDarkened()
+    local r, g, b = GetDarkColor()
+    local s = GetBarStrength()
+    for _, edge in ipairs(trackerOutline) do
+        edge:SetColorTexture(r * s, g * s, b * s, 1)
+        edge:SetShown(on)
+    end
+    if on then
+        bar:SetBackdropColor(0.03, 0.03, 0.04, 0.9)
+        bar:SetBackdropBorderColor(0, 0, 0, 1)      -- crisp black line between bar and outline
+    else
+        bar:SetBackdropColor(0.06, 0.06, 0.08, 0.85)
+        bar:SetBackdropBorderColor(0.25, 0.25, 0.30, 1)
+    end
+end
+
+-- Dragon on the player frame, like an elite or rare mob. Uses the same art Blizzard
+-- puts on the target frame (names and offsets from Camelot/TargetFrameUtils.lua:
+-- elite = Boss-Gold at 0, 1; rare = Boss-Rare-Silver-Winged at 8, -7), flipped to
+-- the left side because the player's portrait is on the left. Works whether
+-- "Darkened Bars" is on or off.
+local DRAGON_ART = {
+    gold   = { atlas = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Gold",               x = 0, y = 1 },
+    silver = { atlas = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Silver-Winged", x = 8, y = -7 },
+}
+local dragonTex
+
+function DarkUI:ApplyEliteDragon()
+    local container = ResolvePath("PlayerFrame.PlayerFrameContainer")
+    if not container then return end
+
+    local art = DRAGON_ART[ns:GetDB().darkUI.eliteDragon]
+    if not art then
+        if dragonTex then dragonTex:Hide() end
+        return
+    end
+
+    if not dragonTex then
+        dragonTex = container:CreateTexture(nil, "ARTWORK", nil, 3)
+    end
+    dragonTex:SetAtlas(art.atlas, true)   -- true = use the art's own size
+    -- The art faces right (made for the target frame); flip it to face the portrait.
+    local ulx, uly, llx, lly, urx, ury, lrx, lry = dragonTex:GetTexCoord()
+    if lry then
+        dragonTex:SetTexCoord(urx, ury, lrx, lry, ulx, uly, llx, lly)
+    end
+    dragonTex:ClearAllPoints()
+    dragonTex:SetPoint("TOPLEFT", container, "TOPLEFT", -art.x, art.y)
+    dragonTex:Show()
+end
+
+-- Black divider lines inside the player frame, drawn over the gold ones:
+-- between the name plate and the health bar, between health and mana, under the
+-- mana bar, and down both sides of the bar column. Positions come from the real
+-- bar boxes (from /run readouts: health container 124x15, mana bar 124x9, mana
+-- directly under health). The raw HealthBar is 20 high but masked to 15, so the
+-- container is used instead.
+local DIVIDER_THICKNESS = 2
+local DIVIDER_COLOR = { 0, 0, 0, 1 }
+local DIVIDER_PLATE_HEIGHT = 14     -- how far the side lines reach up over the name plate
+local playerDividers
+
+function DarkUI:ApplyPlayerDividers()
+    local health = PlayerFrame_GetHealthBarContainer and PlayerFrame_GetHealthBarContainer()
+    local mana = ResolvePath("PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.ManaBarArea.ManaBar")
+    if not (health and mana and PlayerFrame) then return end
+
+    if not playerDividers then
+        -- Our own frame above everything in the player frame, so the lines sit on top.
+        local holder = CreateFrame("Frame", nil, PlayerFrame)
+        holder:SetSize(1, 1)
+        holder:SetPoint("CENTER", health, "CENTER")
+        holder:SetFrameLevel(PlayerFrame:GetFrameLevel() + 50)
+
+        local h = DIVIDER_THICKNESS / 2
+        local lines = {}
+        for i = 1, 5 do
+            lines[i] = holder:CreateTexture(nil, "OVERLAY", nil, 7)
+        end
+        -- 1: name plate / health bar
+        lines[1]:SetPoint("TOPLEFT", health, "TOPLEFT", 0, h)
+        lines[1]:SetPoint("BOTTOMRIGHT", health, "TOPRIGHT", 0, -h)
+        -- 2: health bar / mana bar
+        lines[2]:SetPoint("TOPLEFT", health, "BOTTOMLEFT", 0, h)
+        lines[2]:SetPoint("BOTTOMRIGHT", health, "BOTTOMRIGHT", 0, -h)
+        -- 3: under the mana bar
+        lines[3]:SetPoint("TOPLEFT", mana, "BOTTOMLEFT", 0, h)
+        lines[3]:SetPoint("BOTTOMRIGHT", mana, "BOTTOMRIGHT", 0, -h)
+        -- 4 and 5: left and right sides of the bar column, from the name plate down
+        lines[4]:SetPoint("TOPLEFT", health, "TOPLEFT", -h, DIVIDER_PLATE_HEIGHT)
+        lines[4]:SetPoint("BOTTOMRIGHT", mana, "BOTTOMLEFT", h, -h)
+        lines[5]:SetPoint("TOPLEFT", health, "TOPRIGHT", -h, DIVIDER_PLATE_HEIGHT)
+        lines[5]:SetPoint("BOTTOMRIGHT", mana, "BOTTOMRIGHT", h, -h)
+
+        playerDividers = { holder = holder, lines = lines }
+    end
+
+    local on = IsDarkened()
+    playerDividers.holder:SetShown(on)
+    for _, line in ipairs(playerDividers.lines) do
+        line:SetColorTexture(DIVIDER_COLOR[1], DIVIDER_COLOR[2], DIVIDER_COLOR[3], DIVIDER_COLOR[4])
+    end
 end
 
 function DarkUI:ApplyAll()
@@ -890,6 +1088,10 @@ function DarkUI:ApplyAll()
     self:ApplyMicroScale()
     self:ApplyBagButtons()
     self:ApplyBuffBorders()
+    self:ApplyPlayerOutline()
+    self:ApplyPlayerDividers()
+    self:ApplyEliteDragon()
+    self:ApplyTrackerBar()
     self:ApplyBarGap()
     self:ApplyGryphons()
     self:ApplyStanceIcons()
@@ -904,8 +1106,16 @@ end
 function DarkUI:OnEnable()
     self:ApplyGryphons()
     self:ApplyClassColorFrame()
+    self:ApplyPlayerOutline()
+    self:ApplyEliteDragon()
     -- Run once more after the frame has finished its layout, so the width is right.
-    C_Timer.After(1, function() DarkUI:ApplyClassColorFrame() end)
+    C_Timer.After(1, function()
+        DarkUI:ApplyClassColorFrame()
+        DarkUI:ApplyPlayerOutline()
+        DarkUI:ApplyPlayerDividers()
+        DarkUI:ApplyEliteDragon()
+        DarkUI:ApplyTrackerBar()
+    end)
     if IsDarkened() then
         self:ApplyAll()
         -- Some addons make their minimap buttons a moment after login; catch those too.

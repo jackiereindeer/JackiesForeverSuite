@@ -51,6 +51,7 @@ ns.defaults = {
         hideMacroText = false,
         hideGryphons = false,
         classColorFrames = true,   -- class-colored strip behind the player name
+        eliteDragon = "none",      -- dragon on the player frame: "none", "gold" (elite) or "silver" (rare)
     },
     windowMover = {
         enabled = true,
@@ -67,7 +68,8 @@ ns.defaults = {
         classBuffs = {},
     },
     swingTimer = {
-        darkStyle = true,       -- "Better Swing Timer": dark bar on Blizzard's swing timer
+        darkStyle = true,       -- "Better Swing Timer": off = Blizzard's own look
+        style = "dark",         -- "dark" (Dark Blizzard), "classic", "rounded"
         color = { r = 0.68, g = 0.16, b = 0.16 },   -- fill color (deep crimson)
     },
     castBar = {

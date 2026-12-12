@@ -180,7 +180,33 @@ function BuffReminders:RemoveLastCustom(classFile)
 end
 
 -- Space between reminder icons, in pixels.
-local ICON_GAP = 6
+local ICON_GAP = 8
+
+-- Width of the outline around the icon, in pixels. It is a tinted copy of the icon
+-- drawn slightly bigger behind it, so it keeps the icon's rounded corners.
+local OUTLINE_THICKNESS = 2
+-- How strong the outline color is (1 = the exact Dark UI bar color; the action
+-- bars and buff icons use 0.7).
+local OUTLINE_STRENGTH = 0.85
+-- Outline color when "Darkened Bars" is off (otherwise the Dark UI bar color is used).
+local OUTLINE_FALLBACK = { 0.10, 0.10, 0.12 }
+
+local function ApplyOutlineColor(btn)
+    local dark = ns:GetDB().darkUI
+    local r, g, b = OUTLINE_FALLBACK[1], OUTLINE_FALLBACK[2], OUTLINE_FALLBACK[3]
+    if dark and dark.enabled and dark.color then
+        r, g, b = dark.color.r * OUTLINE_STRENGTH, dark.color.g * OUTLINE_STRENGTH, dark.color.b * OUTLINE_STRENGTH
+    end
+    btn.outline:SetVertexColor(r, g, b, 1)
+end
+
+-- Recolors every reminder icon's outline. Called when the Dark UI color changes.
+-- Only a texture color changes, so this is safe during combat.
+function BuffReminders:ApplyOutline()
+    for _, btn in ipairs(buttons) do
+        ApplyOutlineColor(btn)
+    end
+end
 
 -- An invisible frame the icons line up on. Shift+dragging any icon moves it.
 local function GetAnchor()
@@ -211,14 +237,15 @@ local function BuildReminderButton(i)
     btn.icon = btn:CreateTexture(nil, "ARTWORK")
     btn.icon:SetAllPoints()
 
-    btn.glow = btn:CreateTexture(nil, "OVERLAY")
-    -- This texture's visible frame fills only about 58% of the image, so the
-    -- image has to be about 1.72x the icon for the frame to line up with it.
-    btn.glow:SetPoint("CENTER", btn, "CENTER", 0, 0)
-    btn.glow:SetSize(db.iconSize * 1.72, db.iconSize * 1.72)
-    btn.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
-    btn.glow:SetBlendMode("ADD")
-    btn.glow:SetVertexColor(1, 0.85, 0.25, 0.7)
+    -- Outline: a slightly bigger copy of the icon, tinted dark, drawn behind it.
+    -- The icon art has rounded corners, so the outline gets the same rounded shape.
+    -- Its color follows the Dark UI bar color (see ApplyOutline).
+    local t = OUTLINE_THICKNESS
+    btn.outline = btn:CreateTexture(nil, "BACKGROUND", nil, -8)
+    btn.outline:SetPoint("TOPLEFT", btn, "TOPLEFT", -t, t)
+    btn.outline:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", t, -t)
+    btn.outline:SetDesaturated(true)   -- so the tint gives one flat dark color
+    ApplyOutlineColor(btn)
 
     local ag = btn:CreateAnimationGroup()
     ag:SetLooping("BOUNCE")
@@ -273,6 +300,7 @@ function BuffReminders:UpdateState()
         local f = BuildReminderButton(i)
         f.missingSpell = buff.name
         f.icon:SetTexture(buff.icon)
+        f.outline:SetTexture(buff.icon)
         f:SetAttribute("spell", buff.name)
         f:ClearAllPoints()
         f:SetPoint("CENTER", GetAnchor(), "CENTER", (i - 1) * (size + ICON_GAP) - total / 2 + size / 2, 0)

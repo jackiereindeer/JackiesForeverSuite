@@ -723,6 +723,8 @@ local function BuildSettingsWindow()
             if ns.modules.SwingTimer then ns.modules.SwingTimer:Apply() end
             -- So does the frame of the "Dark Blizzard" cast bar style.
             if ns.modules.CastBar then ns.modules.CastBar:Apply() end
+            -- And the outline around the buff reminder icons.
+            if ns.modules.BuffReminders then ns.modules.BuffReminders:ApplyOutline() end
         end
 
         CreateSection(p, "Bars", 0)
@@ -918,14 +920,23 @@ local function BuildSettingsWindow()
             function() return db.darkUI.classPortraits end,
             function(v) db.darkUI.classPortraits = v; ApplyAll() end)
 
-        CreateSection(p, "Action Bars", -198)
-        CreateCheckbox(p, "Hide Action Bar Keybind / Hotkey Text", 0, -222,
+        CreateSegmented(p, "Dragon on Player Frame", 0, -192,
+            {
+                { label = "None", value = "none" },
+                { label = "Gold (Elite)", value = "gold" },
+                { label = "Silver (Rare)", value = "silver" },
+            },
+            function() return db.darkUI.eliteDragon end,
+            function(v) db.darkUI.eliteDragon = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyEliteDragon() end end, 110)
+
+        CreateSection(p, "Action Bars", -250)
+        CreateCheckbox(p, "Hide Action Bar Keybind / Hotkey Text", 0, -274,
             function() return db.darkUI.hideHotkeys end,
             function(v) db.darkUI.hideHotkeys = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyActionBarText() end end)
-        CreateCheckbox(p, "Hide Action Bar Macro Name Text", 0, -250,
+        CreateCheckbox(p, "Hide Action Bar Macro Name Text", 0, -302,
             function() return db.darkUI.hideMacroText end,
             function(v) db.darkUI.hideMacroText = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyActionBarText() end end)
-        CreateCheckbox(p, "Hide Action Bar Gryphons & Empty Slot Art", 0, -278,
+        CreateCheckbox(p, "Hide Action Bar Gryphons & Empty Slot Art", 0, -330,
             function() return db.darkUI.hideGryphons end,
             function(v) db.darkUI.hideGryphons = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyGryphons() end end)
     end
@@ -1223,28 +1234,35 @@ local function BuildSettingsWindow()
         CreateCheckbox(p, "Better Swing Timer", 0, -24,
             function() return db.swingTimer.darkStyle end,
             function(v) db.swingTimer.darkStyle = v; Apply() end)
-        CreateColorRow(p, 0, -52, "Fill Color",
+        CreateColorRow(p, 0, -108, "Fill Color",
             function() return db.swingTimer.color end,
             function(r, g, b) db.swingTimer.color = { r = r, g = g, b = b }; Apply() end)
+        -- The swing bars keep the size set in Edit Mode, so there is no Slim style here.
+        CreateDropdown(p, "Style", 0, -52, 244, {
+                { value = "dark",    label = "Dark Blizzard" },
+                { value = "classic", label = "Classic" },
+                { value = "rounded", label = "Rounded" },
+            },
+            function() return db.swingTimer.style end,
+            function(v) db.swingTimer.style = v; Apply() end)
 
-        CreateSection(p, "Cast Bar", -120)
-        CreateCheckbox(p, "Better Cast Bar", 0, -144,
+        CreateSection(p, "Cast Bar", -152)
+        CreateCheckbox(p, "Better Cast Bar", 0, -176,
             function() return db.castBar.enabled end,
             function(v) db.castBar.enabled = v; ApplyCast() end)
-        CreateCheckbox(p, "Unlock (drag to move)", COL2, -144,
+        CreateCheckbox(p, "Unlock (drag to move)", COL2, -176,
             function() return db.castBar.unlocked end,
             function(v) db.castBar.unlocked = v; ApplyCast() end)
-        CreateButton(p, "Reset Position", COL2, -190, 140, 26, function()
+        CreateButton(p, "Reset Position", COL2, -222, 140, 26, function()
             if ns.modules.CastBar then ns.modules.CastBar:ResetPosition() end
         end)
-        CreateColorRow(p, 0, -232, "Fill Color",
+        CreateColorRow(p, 0, -264, "Fill Color",
             function() return db.castBar.color end,
             function(r, g, b) db.castBar.color = { r = r, g = g, b = b }; ApplyCast() end)
-        CreateCheckbox(p, "Show Latency (red slit)", COL2, -235,
+        CreateCheckbox(p, "Show Latency (red slit)", COL2, -267,
             function() return db.castBar.showLatency end,
             function(v) db.castBar.showLatency = v; ApplyCast() end)
-        -- Made after the rows below it, so its open list draws on top of them.
-        CreateDropdown(p, "Style", 0, -172, 244, {
+        CreateDropdown(p, "Style", 0, -204, 244, {
                 { value = "classic",  label = "Classic" },
                 { value = "rounded",  label = "Rounded" },
                 { value = "blizzard", label = "Dark Blizzard" },

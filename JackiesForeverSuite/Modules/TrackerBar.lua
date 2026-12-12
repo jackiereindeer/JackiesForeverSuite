@@ -193,6 +193,11 @@ local function BuildBar()
     barFrame.bottomLeft = MakeText("TOPLEFT", "BOTTOMLEFT", 2, -3)
     barFrame.bottomRight = MakeText("TOPRIGHT", "BOTTOMRIGHT", -2, -3)
 
+    -- Dark UI outline and colors (no-op if the Dark UI module isn't loaded).
+    if ns.modules.DarkUI and ns.modules.DarkUI.ApplyTrackerBar then
+        ns.modules.DarkUI:ApplyTrackerBar()
+    end
+
     return barFrame
 end
 
