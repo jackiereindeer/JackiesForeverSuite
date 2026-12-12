@@ -50,6 +50,7 @@ ns.defaults = {
         hideHotkeys = false,
         hideMacroText = false,
         hideGryphons = false,
+        classColorFrames = true,   -- class-colored strip behind the player name
     },
     windowMover = {
         enabled = true,

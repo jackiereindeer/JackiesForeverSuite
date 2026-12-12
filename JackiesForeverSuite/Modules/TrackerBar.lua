@@ -13,12 +13,12 @@ local TEXTURES = {
     Minimal = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill",
 }
 
--- XP bar colors: dark blue = XP gained, light blue = rested, yellow = XP from
--- completed quests (the same yellow as the "?" over a quest giver).
+-- XP bar colors: dark blue = XP gained, light blue = rested, amber = XP from
+-- completed quests (same amber as EasyExperienceBar's default, #FF9600).
 local XP_COLORS = {
     gained = { 0.10, 0.27, 0.80, 0.95 },
     rested = { 0.45, 0.75, 1.00, 0.85 },
-    quest  = { 1.00, 0.82, 0.00, 0.95 },
+    quest  = { 1.00, 0.589, 0.00, 1 },
 }
 
 local barFrame
@@ -250,6 +250,10 @@ function TrackerBar:Refresh()
         f.mainBar:SetMinMaxValues(0, max)
         f.mainBar:SetValue(cur)
 
+        -- SetStatusBarTexture above resets these layers to white, so recolor every refresh.
+        f.questBar:SetStatusBarColor(unpack(XP_COLORS.quest))
+        f.restedBar:SetStatusBarColor(unpack(XP_COLORS.rested))
+
         f.questBar:Show()
         f.questBar:SetMinMaxValues(0, max)
         f.questBar:SetValue(math.min(max, cur + questXP))
@@ -271,7 +275,7 @@ function TrackerBar:Refresh()
         f.barRight:SetText(string.format("%.1f%% (%.1f%%)", curPct, projPct))
         f.bottomLeft:SetText(string.format("Leveling in: %s (%d XP/Hour)", FormatDuration(ttl), math.floor(xpPerHour)))
         f.bottomRight:SetText(string.format(
-            "|cffFFD100Completed: %.1f%%|r - |cff73BFFFRested: %.1f%%|r", compPct, restPct))
+            "|cffFF9600Completed: %.1f%%|r - |cff73BFFFRested: %.1f%%|r", compPct, restPct))
 
     elseif db.mode == "REP" then
         f.questBar:Hide()

@@ -1,37 +1,257 @@
 local addonName, ns = ...
 
 local mainFrame
-local tabs = {}
+local navButtons = {}
 local panels = {}
+local pageTitle, pageDesc
 
+----------------------------------------------------------------------
+-- Look and feel. Every size, color and font the window uses is here,
+-- so the whole style can be tuned without touching the pages below.
+----------------------------------------------------------------------
+local WINDOW_W, WINDOW_H = 860, 540
+local SIDEBAR_W = 180
+local CONTENT_X = SIDEBAR_W + 28            -- left edge of page content
+local PAGE_W = WINDOW_W - CONTENT_X - 28    -- usable page width (624)
+local COL2 = 320                            -- x of the right-hand column on a page
+
+local C = {
+    bg      = { 0.075, 0.075, 0.090, 1 },
+    sidebar = { 0.050, 0.050, 0.062, 1 },
+    border  = { 0.165, 0.165, 0.195, 1 },
+    surface = { 0.110, 0.110, 0.135, 1 },
+    hover   = { 0.155, 0.155, 0.190, 1 },
+    text    = { 0.92, 0.92, 0.94, 1 },
+    muted   = { 0.56, 0.56, 0.62, 1 },
+    dim     = { 0.36, 0.36, 0.40, 1 },
+    onAccent = { 0.08, 0.08, 0.10, 1 },     -- text drawn on top of the accent color
+    accent  = { 0.95, 0.50, 0.60, 1 },      -- rose. Lavender would be 0.70, 0.53, 1.00
+}
+
+-- Poppins ships inside the addon (Media folder, SIL Open Font License, see Media/OFL.txt).
+local MEDIA = "Interface\\AddOns\\" .. addonName .. "\\Media\\"
+local FONT_BODY = MEDIA .. "Poppins-Regular.ttf"
+local FONT_HEAD = MEDIA .. "Poppins-SemiBold.ttf"
+local QUESTION_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+
+local function MakeFont(name, path, size, color)
+    local f = CreateFont(name)
+    f:SetFont(path, size, "")
+    f:SetTextColor(color[1], color[2], color[3], color[4])
+    f:SetShadowOffset(1, -1)
+    f:SetShadowColor(0, 0, 0, 0.6)
+    return f
+end
+MakeFont("JFS_FontBody", FONT_BODY, 12, C.text)
+MakeFont("JFS_FontSmall", FONT_BODY, 11, C.muted)
+MakeFont("JFS_FontSection", FONT_HEAD, 10, C.accent)
+MakeFont("JFS_FontClose", FONT_BODY, 16, C.muted)
+MakeFont("JFS_FontTitle", FONT_HEAD, 19, C.text)
+MakeFont("JFS_FontBrand", FONT_HEAD, 16, C.accent)
+
+local PAGES = {
+    { nav = "Quality of Life", desc = "Vendoring, repairs, quests and camera." },
+    { nav = "World Map",       desc = "What the map reveals and which icons it shows." },
+    { nav = "Tracker Bar",     desc = "One bar for XP, reputation, honor or rank." },
+    { nav = "Dark UI",         desc = "Darker action bars, bags and Blizzard panels." },
+    { nav = "Windows",         desc = "Move, scale and keep Blizzard windows open." },
+    { nav = "Buff Reminders",  desc = "Pick the buffs you want a nudge for when they drop." },
+}
+
+----------------------------------------------------------------------
+-- Small drawing helpers
+----------------------------------------------------------------------
+local function Fill(tex, color)
+    tex:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+end
+
+local function SetColor(fs, color)
+    fs:SetTextColor(color[1], color[2], color[3], color[4] or 1)
+end
+
+-- Flat box with a 1px border: a border-colored texture behind,
+-- and a fill texture inset by 1px on top of it.
+local function AddBox(frame, fillColor, borderColor)
+    local border = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+    border:SetAllPoints()
+    Fill(border, borderColor or C.border)
+    local inner = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
+    inner:SetPoint("TOPLEFT", 1, -1)
+    inner:SetPoint("BOTTOMRIGHT", -1, 1)
+    Fill(inner, fillColor or C.surface)
+    frame.boxBorder, frame.boxFill = border, inner
+end
+
+local function Text(parent, font, x, y, str)
+    local fs = parent:CreateFontString(nil, "OVERLAY", font)
+    fs:SetPoint("TOPLEFT", x, y)
+    fs:SetJustifyH("LEFT")
+    if str then fs:SetText(str) end
+    return fs
+end
+
+-- Small accent caps label with a hairline running to the right edge of the page.
+local function CreateSection(parent, label, y)
+    local fs = Text(parent, "JFS_FontSection", 0, y, string.upper(label))
+    local line = parent:CreateTexture(nil, "ARTWORK")
+    line:SetHeight(1)
+    line:SetPoint("LEFT", fs, "RIGHT", 10, 0)
+    line:SetWidth(math.max(1, PAGE_W - fs:GetStringWidth() - 10))
+    Fill(line, C.border)
+    return fs
+end
+
+----------------------------------------------------------------------
+-- Controls
+----------------------------------------------------------------------
 local function CreateCheckbox(parent, label, x, y, getter, setter)
-    local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    local cb = CreateFrame("CheckButton", nil, parent)
+    cb:SetSize(18, 18)
     cb:SetPoint("TOPLEFT", x, y)
+    AddBox(cb, C.surface, C.border)
+
+    local mark = cb:CreateTexture(nil, "ARTWORK")
+    mark:SetPoint("TOPLEFT", 4, -4)
+    mark:SetPoint("BOTTOMRIGHT", -4, 4)
+    Fill(mark, C.accent)
+
+    cb.Text = cb:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    cb.Text:SetPoint("LEFT", cb, "RIGHT", 8, 0)
+    cb.Text:SetJustifyH("LEFT")
     cb.Text:SetText(label)
-    cb.Text:SetFontObject("GameFontHighlight")
-    cb:SetScript("OnShow", function(self)
-        self:SetChecked(getter())
-    end)
+    -- Let a click on the label toggle the box too.
+    cb:SetHitRectInsets(0, -(cb.Text:GetStringWidth() + 8), 0, 0)
+
+    local function UpdateMark()
+        mark:SetShown(cb:GetChecked() and true or false)
+    end
+    hooksecurefunc(cb, "SetChecked", UpdateMark)
+
+    cb:SetScript("OnEnter", function(self) Fill(self.boxBorder, C.accent) end)
+    cb:SetScript("OnLeave", function(self) Fill(self.boxBorder, C.border) end)
+    cb:SetScript("OnShow", function(self) self:SetChecked(getter()) end)
     cb:SetScript("OnClick", function(self)
+        UpdateMark()
         setter(self:GetChecked() and true or false)
     end)
+    UpdateMark()
     return cb
 end
 
-local function CreateSlider(parent, label, x, y, minVal, maxVal, step, getter, setter)
-    local slider = CreateFrame("Slider", nil, parent, "OptionsSliderTemplate")
-    slider:SetPoint("TOPLEFT", x, y)
-    slider:SetWidth(200)
+local function CreateButton(parent, text, x, y, w, h, onClick)
+    local btn = CreateFrame("Button", nil, parent)
+    btn:SetPoint("TOPLEFT", x, y)
+    btn:SetSize(w, h)
+    AddBox(btn, C.surface, C.border)
+    local fs = btn:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    fs:SetPoint("CENTER")
+    btn:SetFontString(fs)
+    btn:SetText(text)
+    btn:SetScript("OnEnter", function(self)
+        Fill(self.boxBorder, C.accent)
+        Fill(self.boxFill, C.hover)
+    end)
+    btn:SetScript("OnLeave", function(self)
+        Fill(self.boxBorder, C.border)
+        Fill(self.boxFill, C.surface)
+    end)
+    btn:SetScript("OnClick", onClick)
+    return btn
+end
+
+-- Row of joined buttons where exactly one is active (replaces the old cycle buttons).
+local function CreateSegmented(parent, label, x, y, options, getter, setter, segW)
+    segW = segW or 90
+    Text(parent, "JFS_FontSmall", x, y, label)
+
+    local group = CreateFrame("Frame", nil, parent)
+    group:SetPoint("TOPLEFT", x, y - 18)
+    group:SetSize(#options * segW + 1, 24)
+    local border = group:CreateTexture(nil, "BACKGROUND")
+    border:SetAllPoints()
+    Fill(border, C.border)
+
+    local segs = {}
+    local function Refresh()
+        local cur = getter()
+        for _, s in ipairs(segs) do
+            s.selected = (s.value == cur)
+            Fill(s.bg, s.selected and C.accent or C.surface)
+            SetColor(s.text, s.selected and C.onAccent or C.muted)
+        end
+    end
+
+    for i, opt in ipairs(options) do
+        local s = CreateFrame("Button", nil, group)
+        s:SetPoint("TOPLEFT", 1 + (i - 1) * segW, -1)
+        s:SetSize(segW - 1, 22)
+        s.value = opt.value
+        s.bg = s:CreateTexture(nil, "BACKGROUND")
+        s.bg:SetAllPoints()
+        s.text = s:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+        s.text:SetPoint("CENTER")
+        s.text:SetText(opt.label)
+        s:SetScript("OnEnter", function(self)
+            if not self.selected then
+                Fill(self.bg, C.hover)
+                SetColor(self.text, C.text)
+            end
+        end)
+        s:SetScript("OnLeave", Refresh)
+        s:SetScript("OnClick", function()
+            setter(opt.value)
+            Refresh()
+        end)
+        segs[i] = s
+    end
+
+    group:SetScript("OnShow", Refresh)
+    Refresh()
+    return group
+end
+
+local function CreateSlider(parent, label, x, y, minVal, maxVal, step, getter, setter, width)
+    width = width or 240
+    Text(parent, "JFS_FontSmall", x, y, label)
+
+    local valText = parent:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    valText:SetPoint("TOPRIGHT", parent, "TOPLEFT", x + width, y + 1)
+    SetColor(valText, C.accent)
+
+    local slider = CreateFrame("Slider", nil, parent)
+    slider:SetPoint("TOPLEFT", x, y - 20)
+    slider:SetSize(width, 14)
+    slider:SetOrientation("HORIZONTAL")
     slider:SetMinMaxValues(minVal, maxVal)
     slider:SetValueStep(step)
     slider:SetObeyStepOnDrag(true)
-    slider.Low:SetText(tostring(minVal))
-    slider.High:SetText(tostring(maxVal))
+    slider:EnableMouse(true)
 
+    slider:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
+    local thumb = slider:GetThumbTexture()
+    thumb:SetSize(8, 14)
+    thumb:SetVertexColor(C.text[1], C.text[2], C.text[3], 1)
+
+    local track = slider:CreateTexture(nil, "BACKGROUND")
+    track:SetPoint("LEFT")
+    track:SetPoint("RIGHT")
+    track:SetHeight(4)
+    Fill(track, C.surface)
+
+    -- Accent fill from the left end of the track up to the thumb.
+    local fill = slider:CreateTexture(nil, "ARTWORK")
+    fill:SetPoint("LEFT", track, "LEFT")
+    fill:SetPoint("RIGHT", thumb, "CENTER")
+    fill:SetHeight(4)
+    Fill(fill, C.accent)
+
+    local fmt = (step >= 1) and "%d" or "%.1f"
     local function UpdateText(val)
-        slider.Text:SetText(string.format("%s: %.1f", label, val))
+        valText:SetText(string.format(fmt, val))
     end
 
+    slider:SetScript("OnEnter", function() thumb:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1) end)
+    slider:SetScript("OnLeave", function() thumb:SetVertexColor(C.text[1], C.text[2], C.text[3], 1) end)
     slider:SetScript("OnShow", function(self)
         local v = getter()
         self:SetValue(v)
@@ -42,293 +262,363 @@ local function CreateSlider(parent, label, x, y, minVal, maxVal, step, getter, s
         UpdateText(value)
         setter(value)
     end)
+    slider:EnableMouseWheel(true)
+    slider:SetScript("OnMouseWheel", function(self, delta)
+        self:SetValue(self:GetValue() + delta * step)
+    end)
     return slider
 end
 
-local function CreateButton(parent, text, x, y, w, h, onClick)
-    local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    btn:SetPoint("TOPLEFT", x, y)
-    btn:SetSize(w, h)
-    btn:SetText(text)
-    btn:SetScript("OnClick", onClick)
-    return btn
-end
+local function CreateInput(parent, x, y, w, placeholder)
+    local box = CreateFrame("EditBox", nil, parent)
+    box:SetPoint("TOPLEFT", x, y)
+    box:SetSize(w, 24)
+    box:SetAutoFocus(false)
+    box:SetFontObject("JFS_FontBody")
+    box:SetTextInsets(8, 8, 0, 0)
+    AddBox(box, C.surface, C.border)
+    box:SetScript("OnEditFocusGained", function(self) Fill(self.boxBorder, C.accent) end)
+    box:SetScript("OnEditFocusLost", function(self) Fill(self.boxBorder, C.border) end)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
-local function CreateCycleButton(parent, label, x, y, options, getter, setter)
-    local lbl = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    lbl:SetPoint("TOPLEFT", x, y)
-    lbl:SetText(label)
-
-    local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    btn:SetPoint("LEFT", lbl, "RIGHT", 10, 0)
-    btn:SetSize(140, 22)
-
-    local function Refresh()
-        local cur = getter()
-        for _, opt in ipairs(options) do
-            if opt.value == cur then
-                btn:SetText(opt.label)
-                return
-            end
+    if placeholder then
+        local ph = box:CreateFontString(nil, "OVERLAY", "JFS_FontSmall")
+        ph:SetPoint("LEFT", 8, 0)
+        ph:SetText(placeholder)
+        SetColor(ph, C.dim)
+        local function UpdatePlaceholder()
+            ph:SetShown(box:GetText() == "" and not box:HasFocus())
         end
-        btn:SetText(tostring(cur))
+        box:HookScript("OnTextChanged", UpdatePlaceholder)
+        box:HookScript("OnEditFocusGained", UpdatePlaceholder)
+        box:HookScript("OnEditFocusLost", UpdatePlaceholder)
     end
-
-    btn:SetScript("OnShow", Refresh)
-    btn:SetScript("OnClick", function()
-        local cur = getter()
-        local idx = 1
-        for i, opt in ipairs(options) do
-            if opt.value == cur then
-                idx = (i % #options) + 1
-                break
-            end
-        end
-        setter(options[idx].value)
-        Refresh()
-    end)
-    return btn
+    return box
 end
 
+----------------------------------------------------------------------
+-- Window
+----------------------------------------------------------------------
 local function SelectTab(index)
     for i, p in ipairs(panels) do
         p:SetShown(i == index)
     end
-    for i, t in ipairs(tabs) do
-        if i == index then
-            t:Disable()
+    for i, b in ipairs(navButtons) do
+        b:SetSelected(i == index)
+    end
+    pageTitle:SetText(PAGES[index].nav)
+    pageDesc:SetText(PAGES[index].desc)
+end
+
+local function CreateNavButton(parent, index, label)
+    local nav = CreateFrame("Button", nil, parent)
+    nav:SetSize(SIDEBAR_W, 32)
+    nav:SetPoint("TOPLEFT", 0, -86 - (index - 1) * 34)
+
+    nav.bg = nav:CreateTexture(nil, "BACKGROUND")
+    nav.bg:SetAllPoints()
+    nav.bg:SetColorTexture(1, 1, 1, 0)
+
+    nav.bar = nav:CreateTexture(nil, "ARTWORK")
+    nav.bar:SetPoint("TOPLEFT")
+    nav.bar:SetPoint("BOTTOMLEFT")
+    nav.bar:SetWidth(3)
+    Fill(nav.bar, C.accent)
+
+    nav.text = nav:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    nav.text:SetPoint("LEFT", 22, 0)
+    nav.text:SetText(label)
+
+    function nav:SetSelected(on)
+        self.selected = on
+        self.bar:SetShown(on)
+        if on then
+            Fill(self.bg, C.surface)
+            SetColor(self.text, C.text)
         else
-            t:Enable()
+            self.bg:SetColorTexture(1, 1, 1, 0)
+            SetColor(self.text, C.muted)
         end
     end
+
+    nav:SetScript("OnEnter", function(self)
+        if not self.selected then
+            Fill(self.bg, C.hover)
+            SetColor(self.text, C.text)
+        end
+    end)
+    nav:SetScript("OnLeave", function(self) self:SetSelected(self.selected) end)
+    nav:SetScript("OnClick", function() SelectTab(index) end)
+    return nav
 end
 
 local function BuildSettingsWindow()
     if mainFrame then return mainFrame end
 
-    mainFrame = CreateFrame("Frame", "JackiesForeverSuiteFrame", UIParent, "BackdropTemplate")
-    mainFrame:SetSize(640, 480)
+    mainFrame = CreateFrame("Frame", "JackiesForeverSuiteFrame", UIParent)
+    mainFrame:SetSize(WINDOW_W, WINDOW_H)
     mainFrame:SetPoint("CENTER")
     mainFrame:SetFrameStrata("DIALOG")
+    mainFrame:SetClampedToScreen(true)
     mainFrame:SetMovable(true)
     mainFrame:EnableMouse(true)
     mainFrame:RegisterForDrag("LeftButton")
     mainFrame:SetScript("OnDragStart", mainFrame.StartMoving)
     mainFrame:SetScript("OnDragStop", mainFrame.StopMovingOrSizing)
-    mainFrame:SetBackdrop({
-        bgFile = "Interface\\Buttons\\WHITE8X8",
-        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-        edgeSize = 14,
-        insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    mainFrame:SetBackdropColor(0.08, 0.08, 0.10, 0.95)
-    mainFrame:SetBackdropBorderColor(0.45, 0.30, 0.75, 1)
+    AddBox(mainFrame, C.bg, C.border)
 
     -- Frames listed here close when Escape is pressed.
     table.insert(UISpecialFrames, "JackiesForeverSuiteFrame")
     mainFrame:Hide()
 
-    local title = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 16, -14)
-    title:SetText("|cffb388ffJackiesForeverSuite|r  |cff888888(/reindeer)|r")
+    -- Sidebar
+    local sidebar = CreateFrame("Frame", nil, mainFrame)
+    sidebar:SetPoint("TOPLEFT", 1, -1)
+    sidebar:SetPoint("BOTTOMLEFT", 1, 1)
+    sidebar:SetWidth(SIDEBAR_W - 1)
+    local sideBg = sidebar:CreateTexture(nil, "BACKGROUND")
+    sideBg:SetAllPoints()
+    Fill(sideBg, C.sidebar)
+    local sideLine = sidebar:CreateTexture(nil, "ARTWORK")
+    sideLine:SetPoint("TOPRIGHT")
+    sideLine:SetPoint("BOTTOMRIGHT")
+    sideLine:SetWidth(1)
+    Fill(sideLine, C.border)
+    local topStripe = sidebar:CreateTexture(nil, "ARTWORK")
+    topStripe:SetPoint("TOPLEFT")
+    topStripe:SetPoint("TOPRIGHT")
+    topStripe:SetHeight(2)
+    Fill(topStripe, C.accent)
 
-    local closeBtn = CreateFrame("Button", nil, mainFrame, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", -4, -4)
+    local brandSmall = Text(sidebar, "JFS_FontSmall", 22, -24, "JACKIE'S")
+    SetColor(brandSmall, C.muted)
+    Text(sidebar, "JFS_FontBrand", 22, -40, "Forever Suite")
 
-    local reloadBtn = CreateButton(mainFrame, "Reload UI", 520, -10, 85, 22, function()
+    for i, page in ipairs(PAGES) do
+        navButtons[i] = CreateNavButton(sidebar, i, page.nav)
+    end
+
+    local reloadBtn = CreateButton(sidebar, "Reload UI", 0, 0, SIDEBAR_W - 40, 26, function()
         ReloadUI()
     end)
     reloadBtn:ClearAllPoints()
-    reloadBtn:SetPoint("RIGHT", closeBtn, "LEFT", -6, 0)
+    reloadBtn:SetPoint("BOTTOMLEFT", 20, 46)
 
-    local tabNames = { "QoL", "World Map", "Tracker Bar", "Dark UI", "Windows", "Buffs", "Future" }
-    for i, name in ipairs(tabNames) do
-        local tabBtn = CreateFrame("Button", nil, mainFrame, "UIPanelButtonTemplate")
-        tabBtn:SetSize(82, 24)
-        tabBtn:SetPoint("TOPLEFT", 14 + (i - 1) * 86, -42)
-        tabBtn:SetText(name)
-        tabBtn:SetScript("OnClick", function() SelectTab(i) end)
-        tabs[i] = tabBtn
+    local footer = sidebar:CreateFontString(nil, "OVERLAY", "JFS_FontSmall")
+    footer:SetPoint("BOTTOMLEFT", 22, 22)
+    footer:SetText("/reindeer")
+    SetColor(footer, C.dim)
 
-        local panel = CreateFrame("Frame", nil, mainFrame, "BackdropTemplate")
-        panel:SetPoint("TOPLEFT", 14, -74)
-        panel:SetPoint("BOTTOMRIGHT", -14, 14)
-        panel:SetBackdrop({
-            bgFile = "Interface\\Buttons\\WHITE8X8",
-            edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            edgeSize = 10,
-            insets = { left = 2, right = 2, top = 2, bottom = 2 },
-        })
-        panel:SetBackdropColor(0.12, 0.12, 0.15, 0.85)
-        panel:SetBackdropBorderColor(0.25, 0.25, 0.30, 1)
+    -- Close button
+    local closeBtn = CreateFrame("Button", nil, mainFrame)
+    closeBtn:SetSize(26, 26)
+    closeBtn:SetPoint("TOPRIGHT", -12, -12)
+    local closeText = closeBtn:CreateFontString(nil, "OVERLAY", "JFS_FontClose")
+    closeText:SetPoint("CENTER")
+    closeText:SetText("x")
+    closeBtn:SetScript("OnEnter", function() SetColor(closeText, C.accent) end)
+    closeBtn:SetScript("OnLeave", function() SetColor(closeText, C.muted) end)
+    closeBtn:SetScript("OnClick", function() mainFrame:Hide() end)
+
+    -- Page header
+    pageTitle = Text(mainFrame, "JFS_FontTitle", CONTENT_X, -26)
+    pageDesc = Text(mainFrame, "JFS_FontSmall", CONTENT_X, -54)
+    local headerLine = mainFrame:CreateTexture(nil, "ARTWORK")
+    headerLine:SetPoint("TOPLEFT", CONTENT_X, -76)
+    headerLine:SetSize(PAGE_W, 1)
+    Fill(headerLine, C.border)
+
+    for i = 1, #PAGES do
+        local panel = CreateFrame("Frame", nil, mainFrame)
+        panel:SetPoint("TOPLEFT", CONTENT_X, -96)
+        panel:SetPoint("BOTTOMRIGHT", -28, 24)
         panel:Hide()
         panels[i] = panel
     end
 
     local db = ns:GetDB()
 
-    -- Tab 1: QoL
+    -- Page 1: Quality of Life
     do
         local p = panels[1]
-        CreateCheckbox(p, "Enable QoL Module", 16, -14,
+        local function ApplyCVars() if ns.modules.QoL then ns.modules.QoL:ApplyCVars() end end
+        local pauseKeys = { { label = "Shift", value = "SHIFT" }, { label = "Alt", value = "ALT" } }
+
+        CreateSection(p, "General", 0)
+        CreateCheckbox(p, "Enable QoL Module", 0, -24,
             function() return db.qol.enabled end,
-            function(v) db.qol.enabled = v; if ns.modules.QoL then ns.modules.QoL:ApplyCVars() end end)
-        CreateCheckbox(p, "Auto-Sell Grey Junk", 16, -44,
-            function() return db.qol.autoSellJunk end,
-            function(v) db.qol.autoSellJunk = v end)
-        CreateCycleButton(p, "Sell Pause Key:", 240, -50,
-            { { label = "Shift", value = "SHIFT" }, { label = "Alt", value = "ALT" } },
-            function() return db.qol.sellModifier end,
-            function(v) db.qol.sellModifier = v end)
-        CreateCycleButton(p, "Auto-Repair Mode:", 16, -80,
-            {
-                { label = "Guild Bank First", value = "guild_first" },
-                { label = "Personal Gold", value = "personal_only" },
-                { label = "Disabled", value = "disabled" },
-            },
-            function() return db.qol.autoRepair end,
-            function(v) db.qol.autoRepair = v end)
-        CreateCheckbox(p, "Fast Quest Accept / Complete / Skip Gossip", 16, -112,
-            function() return db.qol.fastQuest end,
-            function(v) db.qol.fastQuest = v end)
-        CreateCycleButton(p, "Quest Pause Key:", 360, -118,
-            { { label = "Shift", value = "SHIFT" }, { label = "Alt", value = "ALT" } },
-            function() return db.qol.questModifier end,
-            function(v) db.qol.questModifier = v end)
-        CreateCheckbox(p, "Faster Auto-Loot", 16, -142,
+            function(v) db.qol.enabled = v; ApplyCVars() end)
+        CreateCheckbox(p, "Faster Auto-Loot", COL2, -24,
             function() return db.qol.fasterAutoLoot end,
             function(v) db.qol.fasterAutoLoot = v end)
-        CreateCheckbox(p, "Max Camera Zoom", 16, -172,
+
+        CreateSection(p, "Vendors", -56)
+        CreateCheckbox(p, "Auto-Sell Grey Junk", 0, -80,
+            function() return db.qol.autoSellJunk end,
+            function(v) db.qol.autoSellJunk = v end)
+        CreateSegmented(p, "Hold to pause selling", COL2, -76, pauseKeys,
+            function() return db.qol.sellModifier end,
+            function(v) db.qol.sellModifier = v end, 70)
+        CreateSegmented(p, "Auto-repair", 0, -110,
+            {
+                { label = "Guild First", value = "guild_first" },
+                { label = "Personal", value = "personal_only" },
+                { label = "Off", value = "disabled" },
+            },
+            function() return db.qol.autoRepair end,
+            function(v) db.qol.autoRepair = v end, 90)
+
+        CreateSection(p, "Questing", -166)
+        CreateCheckbox(p, "Fast Quest Accept / Complete / Skip Gossip", 0, -190,
+            function() return db.qol.fastQuest end,
+            function(v) db.qol.fastQuest = v end)
+        CreateSegmented(p, "Hold to pause", COL2, -186, pauseKeys,
+            function() return db.qol.questModifier end,
+            function(v) db.qol.questModifier = v end, 70)
+
+        CreateSection(p, "Camera & Screen", -242)
+        CreateCheckbox(p, "Max Camera Zoom", 0, -266,
             function() return db.qol.maxCameraZoom end,
-            function(v) db.qol.maxCameraZoom = v; if ns.modules.QoL then ns.modules.QoL:ApplyCVars() end end)
-        CreateSlider(p, "Camera Zoom Factor", 240, -176, 1.0, 2.6, 0.1,
+            function(v) db.qol.maxCameraZoom = v; ApplyCVars() end)
+        CreateSlider(p, "Camera zoom factor", COL2, -262, 1.0, 2.6, 0.1,
             function() return db.qol.cameraZoomFactor end,
-            function(v) db.qol.cameraZoomFactor = v; if ns.modules.QoL then ns.modules.QoL:ApplyCVars() end end)
-        CreateCheckbox(p, "Disable Screen Effects (ffxGlow / ffxDeath / ffxNether)", 16, -214,
+            function(v) db.qol.cameraZoomFactor = v; ApplyCVars() end)
+        CreateCheckbox(p, "Disable Screen Effects (ffxGlow / ffxDeath / ffxNether)", 0, -304,
             function() return db.qol.disableScreenEffects end,
-            function(v) db.qol.disableScreenEffects = v; if ns.modules.QoL then ns.modules.QoL:ApplyCVars() end end)
-        CreateCheckbox(p, "Disable Drunken Haze (ffxDrunk)", 16, -244,
+            function(v) db.qol.disableScreenEffects = v; ApplyCVars() end)
+        CreateCheckbox(p, "Disable Drunken Haze (ffxDrunk)", 0, -332,
             function() return db.qol.disableDrunkHaze end,
-            function(v) db.qol.disableDrunkHaze = v; if ns.modules.QoL then ns.modules.QoL:ApplyCVars() end end)
-        CreateCheckbox(p, "Keep Audio Synced to OS Default Output Device", 16, -274,
+            function(v) db.qol.disableDrunkHaze = v; ApplyCVars() end)
+        CreateCheckbox(p, "Keep Audio Synced to OS Default Output Device", 0, -360,
             function() return db.qol.keepAudioSynced end,
             function(v) db.qol.keepAudioSynced = v end)
     end
 
-    -- Tab 2: World Map
+    -- Page 2: World Map
     do
         local p = panels[2]
-        CreateCheckbox(p, "Enable World Map Module", 16, -14,
+        local function Refresh() if ns.modules.WorldMap then ns.modules.WorldMap:Refresh() end end
+
+        CreateSection(p, "General", 0)
+        CreateCheckbox(p, "Enable World Map Module", 0, -24,
             function() return db.worldMap.enabled end,
-            function(v) db.worldMap.enabled = v; if ns.modules.WorldMap then ns.modules.WorldMap:Refresh() end end)
-        CreateCheckbox(p, "Reveal Unexplored Areas & Map Art", 16, -48,
+            function(v) db.worldMap.enabled = v; Refresh() end)
+
+        CreateSection(p, "Map", -58)
+        CreateCheckbox(p, "Reveal Unexplored Areas & Map Art", 0, -82,
             function() return db.worldMap.revealMap end,
-            function(v) db.worldMap.revealMap = v; if ns.modules.WorldMap then ns.modules.WorldMap:Refresh() end end)
-        CreateCheckbox(p, "Tint Unexplored Areas", 16, -78,
+            function(v) db.worldMap.revealMap = v; Refresh() end)
+        CreateCheckbox(p, "Tint Unexplored Areas", 0, -110,
             function() return db.worldMap.tintUnexplored end,
-            function(v) db.worldMap.tintUnexplored = v; if ns.modules.WorldMap then ns.modules.WorldMap:Refresh() end end)
-        CreateCheckbox(p, "Show Faction Flight Masters", 16, -112,
+            function(v) db.worldMap.tintUnexplored = v; Refresh() end)
+
+        CreateSection(p, "Points of Interest", -144)
+        CreateCheckbox(p, "Show Faction Flight Masters", 0, -168,
             function() return db.worldMap.showFlightMasters end,
-            function(v) db.worldMap.showFlightMasters = v; if ns.modules.WorldMap then ns.modules.WorldMap:Refresh() end end)
-        CreateCheckbox(p, "Show Boats, Zeppelins & Trams", 16, -142,
+            function(v) db.worldMap.showFlightMasters = v; Refresh() end)
+        CreateCheckbox(p, "Show Boats, Zeppelins & Trams", 0, -196,
             function() return db.worldMap.showTransport end,
-            function(v) db.worldMap.showTransport = v; if ns.modules.WorldMap then ns.modules.WorldMap:Refresh() end end)
-        CreateCheckbox(p, "Show Dungeons & Raids (Classic + Forever)", 16, -172,
+            function(v) db.worldMap.showTransport = v; Refresh() end)
+        CreateCheckbox(p, "Show Dungeons & Raids (Classic + Forever)", 0, -224,
             function() return db.worldMap.showDungeons end,
-            function(v) db.worldMap.showDungeons = v; if ns.modules.WorldMap then ns.modules.WorldMap:Refresh() end end)
+            function(v) db.worldMap.showDungeons = v; Refresh() end)
     end
 
-    -- Tab 3: Tracker Bar
+    -- Page 3: Tracker Bar
     do
         local p = panels[3]
-        CreateCheckbox(p, "Enable Multi-Mode Tracker Bar", 16, -14,
+        local function Refresh() if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end
+
+        CreateSection(p, "General", 0)
+        CreateCheckbox(p, "Enable Multi-Mode Tracker Bar", 0, -24,
             function() return db.tracker.enabled end,
-            function(v) db.tracker.enabled = v; if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end)
-        CreateCheckbox(p, "Lock Bar Position", 240, -14,
+            function(v) db.tracker.enabled = v; Refresh() end)
+        CreateCheckbox(p, "Lock Bar Position", COL2, -24,
             function() return db.tracker.locked end,
-            function(v) db.tracker.locked = v; if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end)
-        CreateCycleButton(p, "Tracker Mode:", 16, -52,
+            function(v) db.tracker.locked = v; Refresh() end)
+
+        CreateSection(p, "Mode", -56)
+        CreateSegmented(p, "Show", 0, -78,
             {
-                { label = "XP Mode", value = "XP" },
+                { label = "XP", value = "XP" },
                 { label = "Reputation", value = "REP" },
-                { label = "Honor (25k)", value = "HONOR" },
-                { label = "PvP Rank Points", value = "RANK" },
+                { label = "Honor", value = "HONOR" },
+                { label = "PvP Rank", value = "RANK" },
             },
             function() return db.tracker.mode end,
-            function(v) db.tracker.mode = v; if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end)
-        CreateCycleButton(p, "Bar Texture:", 310, -52,
+            function(v) db.tracker.mode = v; Refresh() end, 96)
+
+        CreateSection(p, "Look", -136)
+        CreateSegmented(p, "Bar texture", 0, -158,
             {
                 { label = "Flat", value = "Flat" },
                 { label = "Blizzard", value = "Blizzard" },
                 { label = "Minimal", value = "Minimal" },
             },
             function() return db.tracker.texture end,
-            function(v) db.tracker.texture = v; if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end)
-        CreateSlider(p, "Bar Width", 16, -96, 260, 900, 10,
-            function() return db.tracker.width end,
-            function(v) db.tracker.width = v; if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end)
-        CreateSlider(p, "Bar Height", 260, -96, 12, 40, 1,
-            function() return db.tracker.height end,
-            function(v) db.tracker.height = v; if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end)
-        CreateSlider(p, "Font Size", 16, -146, 8, 32, 1,
-            function() return db.tracker.fontSize end,
-            function(v) db.tracker.fontSize = v; if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end)
-        CreateCycleButton(p, "Font Outline:", 260, -150,
+            function(v) db.tracker.texture = v; Refresh() end, 80)
+        CreateSegmented(p, "Font outline", COL2, -158,
             {
                 { label = "Outline", value = "OUTLINE" },
                 { label = "Thick", value = "THICKOUTLINE" },
                 { label = "None", value = "" },
             },
             function() return db.tracker.fontOutline end,
-            function(v) db.tracker.fontOutline = v; if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end)
-        CreateCheckbox(p, "Hide Blizzard Default XP Bar", 16, -190,
+            function(v) db.tracker.fontOutline = v; Refresh() end, 80)
+        CreateSlider(p, "Bar width", 0, -214, 260, 900, 10,
+            function() return db.tracker.width end,
+            function(v) db.tracker.width = v; Refresh() end)
+        CreateSlider(p, "Bar height", COL2, -214, 12, 40, 1,
+            function() return db.tracker.height end,
+            function(v) db.tracker.height = v; Refresh() end)
+        CreateSlider(p, "Font size", 0, -258, 8, 32, 1,
+            function() return db.tracker.fontSize end,
+            function(v) db.tracker.fontSize = v; Refresh() end)
+
+        CreateSection(p, "Behavior", -308)
+        CreateCheckbox(p, "Hide Blizzard Default XP Bar", 0, -332,
             function() return db.tracker.hideBlizzardXP end,
-            function(v) db.tracker.hideBlizzardXP = v; if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end)
-        CreateCheckbox(p, "Auto-Hide XP Mode at Max Level", 16, -220,
+            function(v) db.tracker.hideBlizzardXP = v; Refresh() end)
+        CreateCheckbox(p, "Auto-Hide XP Mode at Max Level", 0, -360,
             function() return db.tracker.autoHideMaxXP end,
-            function(v) db.tracker.autoHideMaxXP = v; if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end)
-        CreateCheckbox(p, "Auto-Switch to Honor at Max Level", 16, -250,
+            function(v) db.tracker.autoHideMaxXP = v; Refresh() end)
+        CreateCheckbox(p, "Auto-Switch to Honor at Max Level", 0, -388,
             function() return db.tracker.autoSwitchMaxLevel end,
-            function(v) db.tracker.autoSwitchMaxLevel = v; if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end)
-        CreateButton(p, "Reset Session Timer", 16, -288, 150, 24, function()
+            function(v) db.tracker.autoSwitchMaxLevel = v; Refresh() end)
+        CreateButton(p, "Reset Session Timer", COL2, -330, 170, 26, function()
             if ns.modules.TrackerBar then ns.modules.TrackerBar:ResetSession() end
         end)
-        CreateButton(p, "Cycle Watched Faction", 180, -288, 160, 24, function()
+        CreateButton(p, "Cycle Watched Faction", COL2, -364, 170, 26, function()
             if ns.modules.TrackerBar then ns.modules.TrackerBar:CycleFaction() end
         end)
     end
 
-    -- Tab 4: Dark UI
+    -- Page 4: Dark UI
     do
         local p = panels[4]
-        CreateCheckbox(p, "Darkened Bars", 16, -14,
+        local function ApplyAll() if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end end
+
+        CreateSection(p, "Bars", 0)
+        CreateCheckbox(p, "Darkened Bars", 0, -24,
             function() return db.darkUI.enabled end,
-            function(v) db.darkUI.enabled = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end end)
+            function(v) db.darkUI.enabled = v; ApplyAll() end)
 
         -- Bar color: a preview swatch, one button that opens the color wheel,
         -- and a box where a hex code can be typed or pasted.
-        local swatchFrame = p:CreateTexture(nil, "BACKGROUND")
-        swatchFrame:SetSize(26, 26)
-        swatchFrame:SetPoint("TOPLEFT", 16, -58)
-        swatchFrame:SetColorTexture(0.5, 0.5, 0.5, 1)
+        local swatchBorder = p:CreateTexture(nil, "BACKGROUND")
+        swatchBorder:SetSize(24, 24)
+        swatchBorder:SetPoint("TOPLEFT", 0, -52)
+        Fill(swatchBorder, C.border)
 
         local swatch = p:CreateTexture(nil, "ARTWORK")
         swatch:SetSize(22, 22)
-        swatch:SetPoint("CENTER", swatchFrame, "CENTER")
+        swatch:SetPoint("CENTER", swatchBorder, "CENTER")
 
-        local hexLbl = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        hexLbl:SetPoint("TOPLEFT", 184, -63)
-        hexLbl:SetText("Hex:")
-
-        local hexBox = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
-        hexBox:SetSize(80, 24)
-        hexBox:SetPoint("TOPLEFT", 222, -57)
-        hexBox:SetAutoFocus(false)
+        local hexBox = CreateInput(p, 154, -52, 90)
         hexBox:SetMaxLetters(7)
 
-        local hexHint = p:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-        hexHint:SetPoint("TOPLEFT", 18, -92)
-        hexHint:SetText("Type or paste a hex code (like #1A1A1A) and press Enter.")
+        local hexHint = Text(p, "JFS_FontSmall", 0, -84,
+            "Pick a color, or type a hex code like #1A1A1A and press Enter.")
 
         local function ColorToHex(c)
             return string.format("#%02X%02X%02X",
@@ -344,7 +634,7 @@ local function BuildSettingsWindow()
         local function SetBarColor(r, g, b)
             db.darkUI.color = { r = r, g = g, b = b }
             RefreshBarColor()
-            if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end
+            ApplyAll()
         end
 
         local function ApplyHexText(text)
@@ -370,90 +660,219 @@ local function BuildSettingsWindow()
             self:ClearFocus()
         end)
 
-        CreateButton(p, "Bar Color", 50, -57, 120, 26, function()
-            local c = db.darkUI.color
+        -- Class color shortcuts: a small panel beside the color wheel, shown only
+        -- while the wheel is open for Bar Color. Classes this client lacks are skipped.
+        local CLASS_LIST = {
+            "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST",
+            "DEATHKNIGHT", "SHAMAN", "MAGE", "WARLOCK", "DRUID",
+        }
+        local presetFrame
+        local pickerOriginal          -- color before the wheel opened, for Cancel
+        local OpenBarColorPicker
+        -- The wheel window is made a little taller while Bar Color is open, so the
+        -- Blackout button has its own room above OK. Put back when the wheel closes.
+        local PICKER_EXTRA_HEIGHT = 28
+        local pickerBaseHeight
+
+        -- A class button applies its color and moves the open wheel to match.
+        -- The wheel is NOT reopened: reopening closes it first, which Blizzard
+        -- treats as Cancel and puts the old color back.
+        local function ApplyPresetColor(r, g, b)
+            SetBarColor(r, g, b)
+            local wheel = ColorPickerFrame.Content and ColorPickerFrame.Content.ColorPicker
+            if wheel and wheel.SetColorRGB then
+                wheel:SetColorRGB(r, g, b)
+            end
+        end
+
+        local function BuildPresets()
+            -- Must be a child of ColorPickerFrame: Blizzard cancels and closes the
+            -- wheel on any mouse press outside the wheel's own frames.
+            presetFrame = CreateFrame("Frame", nil, ColorPickerFrame)
+            presetFrame:SetWidth(150)
+            presetFrame:SetPoint("TOPLEFT", ColorPickerFrame, "TOPRIGHT", 6, 0)
+            presetFrame:SetFrameLevel(ColorPickerFrame:GetFrameLevel() + 10)
+            presetFrame:EnableMouse(true)
+            AddBox(presetFrame, C.bg, C.border)
+            Text(presetFrame, "JFS_FontSection", 12, -10, "CLASS COLORS")
+
+            local y = -30
+            for _, file in ipairs(CLASS_LIST) do
+                local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[file]
+                if cc then
+                    local btn = CreateFrame("Button", nil, presetFrame)
+                    btn:SetPoint("TOPLEFT", 6, y)
+                    btn:SetSize(138, 22)
+                    local hover = btn:CreateTexture(nil, "BACKGROUND")
+                    hover:SetAllPoints()
+                    Fill(hover, C.hover)
+                    hover:Hide()
+
+                    local sw = btn:CreateTexture(nil, "ARTWORK")
+                    sw:SetSize(14, 14)
+                    sw:SetPoint("LEFT", 6, 0)
+                    sw:SetColorTexture(cc.r, cc.g, cc.b, 1)
+
+                    local label = btn:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+                    label:SetPoint("LEFT", sw, "RIGHT", 8, 0)
+                    label:SetText((LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[file]) or file)
+
+                    btn:SetScript("OnEnter", function() hover:Show() end)
+                    btn:SetScript("OnLeave", function() hover:Hide() end)
+                    btn:SetScript("OnClick", function() ApplyPresetColor(cc.r, cc.g, cc.b) end)
+                    y = y - 22
+                end
+            end
+            presetFrame:SetHeight(-y + 8)
+
+            -- Blackout: solid black in one click, sitting just above the Okay button
+            -- at the same width. It is a child of the panel (and so of the wheel), so
+            -- clicking it does not cancel the wheel.
+            local okay = ColorPickerFrame.Footer and ColorPickerFrame.Footer.OkayButton
+            local blackout = CreateButton(presetFrame, "Blackout", 0, 0, 100, 26, function()
+                ApplyPresetColor(0, 0, 0)
+            end)
+            blackout:SetHeight(18)
+            blackout:ClearAllPoints()
+            if okay then
+                blackout:SetPoint("BOTTOMLEFT", okay, "TOPLEFT", 0, 2)
+                blackout:SetPoint("BOTTOMRIGHT", okay, "TOPRIGHT", 0, 2)
+            else
+                blackout:SetPoint("TOPLEFT", ColorPickerFrame, "BOTTOMLEFT", 0, -6)
+                blackout:SetPoint("TOPRIGHT", ColorPickerFrame, "BOTTOMRIGHT", 0, -6)
+            end
+
+            -- Hide the shortcuts whenever the wheel closes (OK, Cancel or Escape).
+            ColorPickerFrame:HookScript("OnHide", function()
+                presetFrame:Hide()
+                if pickerBaseHeight then
+                    ColorPickerFrame:SetHeight(pickerBaseHeight)
+                    pickerBaseHeight = nil
+                end
+            end)
+        end
+
+        -- Opens (or re-opens) the wheel at a color and applies it right away.
+        OpenBarColorPicker = function(r, g, b)
+            SetBarColor(r, g, b)
             ColorPickerFrame:SetupColorPickerAndShow({
-                r = c.r, g = c.g, b = c.b,
+                r = r, g = g, b = b,
                 swatchFunc = function()
-                    local r, g, b = ColorPickerFrame:GetColorRGB()
-                    SetBarColor(r, g, b)
+                    local nr, ng, nb = ColorPickerFrame:GetColorRGB()
+                    SetBarColor(nr, ng, nb)
                 end,
-                cancelFunc = function(prev)
-                    SetBarColor(prev.r, prev.g, prev.b)
+                cancelFunc = function()
+                    if pickerOriginal then
+                        SetBarColor(pickerOriginal.r, pickerOriginal.g, pickerOriginal.b)
+                    end
                 end,
             })
+            if not presetFrame then BuildPresets() end
+            if not pickerBaseHeight then
+                pickerBaseHeight = ColorPickerFrame:GetHeight()
+                ColorPickerFrame:SetHeight(pickerBaseHeight + PICKER_EXTRA_HEIGHT)
+            end
+            presetFrame:Show()
+        end
+
+        CreateButton(p, "Bar Color", 34, -52, 110, 24, function()
+            local c = db.darkUI.color
+            pickerOriginal = { r = c.r, g = c.g, b = c.b }
+            OpenBarColorPicker(c.r, c.g, c.b)
         end)
 
         p:HookScript("OnShow", RefreshBarColor)
 
-        CreateCheckbox(p, "Flat Status Bar Textures (Unit Frames & Castbars)", 16, -120,
+        CreateSection(p, "Unit Frames", -112)
+        CreateCheckbox(p, "Flat Status Bar Textures (Unit Frames & Castbars)", 0, -136,
             function() return db.darkUI.flatBars end,
-            function(v) db.darkUI.flatBars = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end end)
-        CreateCheckbox(p, "Class-Colored / Class Icon Player Portraits", 16, -150,
+            function(v) db.darkUI.flatBars = v; ApplyAll() end)
+        CreateCheckbox(p, "Class Color Frames", COL2, -164,
+            function() return db.darkUI.classColorFrames end,
+            function(v) db.darkUI.classColorFrames = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyClassColorFrame() end end)
+        CreateCheckbox(p, "Class-Colored / Class Icon Player Portraits", 0, -164,
             function() return db.darkUI.classPortraits end,
-            function(v) db.darkUI.classPortraits = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end end)
-        CreateCheckbox(p, "Hide Action Bar Keybind / Hotkey Text", 16, -180,
+            function(v) db.darkUI.classPortraits = v; ApplyAll() end)
+
+        CreateSection(p, "Action Bars", -198)
+        CreateCheckbox(p, "Hide Action Bar Keybind / Hotkey Text", 0, -222,
             function() return db.darkUI.hideHotkeys end,
             function(v) db.darkUI.hideHotkeys = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyActionBarText() end end)
-        CreateCheckbox(p, "Hide Action Bar Macro Name Text", 16, -210,
+        CreateCheckbox(p, "Hide Action Bar Macro Name Text", 0, -250,
             function() return db.darkUI.hideMacroText end,
             function(v) db.darkUI.hideMacroText = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyActionBarText() end end)
-        CreateCheckbox(p, "Hide Action Bar Gryphons & Empty Slot Art", 16, -240,
+        CreateCheckbox(p, "Hide Action Bar Gryphons & Empty Slot Art", 0, -278,
             function() return db.darkUI.hideGryphons end,
             function(v) db.darkUI.hideGryphons = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyGryphons() end end)
     end
 
-    -- Tab 5: Window Mover
+    -- Page 5: Windows
     do
         local p = panels[5]
-        CreateCheckbox(p, "Enable BlizzMove (Drag & Scale Blizzard Windows)", 16, -14,
+
+        CreateSection(p, "General", 0)
+        CreateCheckbox(p, "Enable BlizzMove (Drag & Scale Blizzard Windows)", 0, -24,
             function() return db.windowMover.enabled end,
             function(v) db.windowMover.enabled = v end)
-        CreateCheckbox(p, "NoAutoClose (Keep Multiple Panels Open)", 16, -44,
+        CreateCheckbox(p, "NoAutoClose (Keep Multiple Panels Open)", 0, -52,
             function() return db.windowMover.noAutoClose end,
             function(v) db.windowMover.noAutoClose = v; if ns.modules.WindowMover then ns.modules.WindowMover:ApplyNoAutoClose() end end)
 
-        local help = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        help:SetPoint("TOPLEFT", 18, -86)
-        help:SetWidth(560)
-        help:SetJustifyH("LEFT")
-        help:SetText(
-            "Controls:\n" ..
-            "• Drag any supported Blizzard window to move it.\n" ..
-            "• Ctrl + Mouse Wheel over a window to scale it.\n" ..
-            "• Ctrl + Right-Click to reset scale.\n" ..
-            "• Shift + Right-Click to reset position.\n\n" ..
-            "Positions persist across /reload and reset on a fresh login."
-        )
+        CreateSection(p, "Controls", -88)
+        local controls = {
+            { "Drag",                "Move any supported Blizzard window." },
+            { "Ctrl + Wheel",        "Scale the window under the cursor." },
+            { "Ctrl + Right-Click",  "Reset that window's scale." },
+            { "Shift + Right-Click", "Reset that window's position." },
+        }
+        for i, c in ipairs(controls) do
+            local rowY = -112 - (i - 1) * 30
+            local chip = CreateFrame("Frame", nil, p)
+            chip:SetPoint("TOPLEFT", 0, rowY)
+            chip:SetSize(140, 22)
+            AddBox(chip, C.surface, C.border)
+            local key = chip:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+            key:SetPoint("CENTER")
+            key:SetText(c[1])
+            SetColor(key, C.accent)
+            Text(p, "JFS_FontBody", 156, rowY - 4, c[2])
+        end
+        Text(p, "JFS_FontSmall", 0, -112 - 4 * 30 - 6,
+            "Positions are kept through /reload and reset on a fresh login.")
     end
 
-    -- Tab 6: Buff Reminders
+    -- Page 6: Buff Reminders
     do
         local p = panels[6]
         local function Module() return ns.modules.BuffReminders end
+        local function GetIcon(name)
+            local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
+            return info and info.iconID or QUESTION_ICON
+        end
 
-        CreateCheckbox(p, "Enable Per-Class Missing Buff Reminders", 16, -14,
+        CreateCheckbox(p, "Enable Per-Class Missing Buff Reminders", 0, -4,
             function() return db.buffReminders.enabled end,
             function(v) db.buffReminders.enabled = v; if Module() then Module():UpdateState() end end)
 
-        local _, classFile = UnitClass("player")
+        local className, classFile = UnitClass("player")
         local catalog = (ns.buffCatalog and ns.buffCatalog[classFile]) or {}
 
-        local infoLbl = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        infoLbl:SetPoint("TOPLEFT", 18, -48)
+        CreateSection(p, (className or "Class") .. " buffs", -38)
+        local hint = Text(p, "JFS_FontSmall", 0, -58)
         if #catalog > 0 then
-            infoLbl:SetText((classFile or "Player") .. ": check the buffs you want reminders for. Gray = not learned yet.")
+            hint:SetText("Checked buffs get a reminder when they're missing. Faded = not learned yet.")
         else
-            infoLbl:SetText((classFile or "Player") .. ": no built-in buff list for this class. Add buffs by name below.")
+            hint:SetText("No built-in buff list for this class. Add buffs by name below.")
         end
 
-        -- One checkbox per buff, three columns.
-        local COLUMNS, COLUMN_WIDTH, ROW_HEIGHT = 3, 196, 24
+        -- One row per buff: checkbox, spell icon, name. Three columns.
+        local COLUMNS, COLUMN_WIDTH, ROW_HEIGHT, GRID_TOP = 3, 208, 26, -84
+        local ICON_SIZE = 18
         local checks = {}
         for i, entry in ipairs(catalog) do
             local col = (i - 1) % COLUMNS
             local row = math.floor((i - 1) / COLUMNS)
-            local cb = CreateCheckbox(p, entry.name, 12 + col * COLUMN_WIDTH, -68 - row * ROW_HEIGHT,
+            local cb = CreateCheckbox(p, entry.name, col * COLUMN_WIDTH, GRID_TOP - row * ROW_HEIGHT,
                 function() return Module() and Module():IsWatched(classFile, entry.name) or false end,
                 function(v)
                     if Module() then
@@ -461,44 +880,57 @@ local function BuildSettingsWindow()
                         Module():UpdateState()
                     end
                 end)
-            checks[#checks + 1] = { cb = cb, name = entry.name }
+
+            local icon = cb:CreateTexture(nil, "ARTWORK")
+            icon:SetSize(ICON_SIZE, ICON_SIZE)
+            icon:SetPoint("LEFT", cb, "RIGHT", 7, 0)
+            icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)   -- trims the built-in icon border
+
+            local iconEdge = cb:CreateTexture(nil, "BORDER")
+            iconEdge:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
+            iconEdge:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
+            iconEdge:SetColorTexture(0, 0, 0, 1)
+
+            cb.Text:ClearAllPoints()
+            cb.Text:SetPoint("LEFT", icon, "RIGHT", 7, 0)
+            cb.Text:SetWidth(COLUMN_WIDTH - 18 - ICON_SIZE - 7 - 7 - 10)
+            cb.Text:SetWordWrap(false)
+            cb:SetHitRectInsets(0, -(COLUMN_WIDTH - 18 - 10), 0, 0)
+
+            checks[#checks + 1] = { cb = cb, icon = icon, name = entry.name }
         end
 
-        local customLbl = p:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        customLbl:SetPoint("TOPLEFT", 18, -296)
-        customLbl:SetText("Custom buffs (exact spell name, for anything not listed above):")
-
-        local customText = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        customText:SetPoint("TOPLEFT", 18, -314)
-        customText:SetWidth(560)
-        customText:SetJustifyH("LEFT")
+        CreateSection(p, "Custom buffs", -324)
+        local customText = Text(p, "JFS_FontBody", 0, -346)
+        customText:SetWidth(PAGE_W)
         customText:SetJustifyV("TOP")
 
         local function RefreshAll()
             local mod = Module()
             for _, c in ipairs(checks) do
                 c.cb:SetChecked(mod and mod:IsWatched(classFile, c.name) or false)
-                if mod and mod:IsLearned(c.name) then
-                    c.cb.Text:SetTextColor(1, 1, 1)
-                else
-                    c.cb.Text:SetTextColor(0.5, 0.5, 0.5)
-                end
+                local learned = mod and mod:IsLearned(c.name)
+                c.icon:SetTexture(GetIcon(c.name))
+                c.icon:SetDesaturated(not learned)
+                c.icon:SetAlpha(learned and 1 or 0.45)
+                SetColor(c.cb.Text, learned and C.text or C.dim)
             end
             local custom = mod and mod:GetCustom(classFile) or {}
             if #custom == 0 then
-                customText:SetText("|cff888888(None)|r")
+                customText:SetText("|cff5c5c66None yet. Type an exact spell name below.|r")
             else
-                customText:SetText(table.concat(custom, ", "))
+                local parts = {}
+                for _, name in ipairs(custom) do
+                    parts[#parts + 1] = "|T" .. GetIcon(name) .. ":16:16|t " .. name
+                end
+                customText:SetText(table.concat(parts, "     "))
             end
         end
         p:HookScript("OnShow", RefreshAll)
 
-        local editBox = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
-        editBox:SetSize(220, 24)
-        editBox:SetPoint("TOPLEFT", 20, -348)
-        editBox:SetAutoFocus(false)
+        local editBox = CreateInput(p, 0, -376, 240, "Exact spell name")
 
-        CreateButton(p, "Add Buff", 250, -348, 90, 24, function()
+        local function AddFromBox()
             local name = strtrim(editBox:GetText() or "")
             if name ~= "" and Module() then
                 Module():AddBuff(classFile, name)
@@ -506,30 +938,20 @@ local function BuildSettingsWindow()
                 RefreshAll()
                 Module():UpdateState()
             end
+        end
+        editBox:SetScript("OnEnterPressed", function(self)
+            AddFromBox()
+            self:ClearFocus()
         end)
 
-        CreateButton(p, "Remove Last Custom", 346, -348, 140, 24, function()
+        CreateButton(p, "Add Buff", 250, -376, 90, 24, AddFromBox)
+        CreateButton(p, "Remove Last Custom", 350, -376, 150, 24, function()
             if Module() then
                 Module():RemoveLastCustom(classFile)
                 RefreshAll()
                 Module():UpdateState()
             end
         end)
-    end
-
-    -- Tab 7: Future Hooks
-    do
-        local p = panels[7]
-        local txt = p:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        txt:SetPoint("TOPLEFT", 18, -20)
-        txt:SetWidth(560)
-        txt:SetJustifyH("LEFT")
-        txt:SetText(
-            "Planned Future Modules (Hooks Registered):\n\n" ..
-            "1. Weapon Swing Timer Bar (Modules/FutureHooks.lua)\n" ..
-            "2. WoW: Forever Paladin Seal Twisting UI (Modules/FutureHooks.lua)\n\n" ..
-            "These placeholders are ready for future implementation without touching core files."
-        )
     end
 
     SelectTab(1)

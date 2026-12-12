@@ -569,6 +569,186 @@ function DarkUI:ApplyGryphons()
     end
 end
 
+-- Locks a texture to the dark color while "Darkened Bars" is on; when it is off,
+-- releases the lock and puts back the given normal color (white = untouched art).
+local function ApplyTint(tex, on, r, g, b, nr, ng, nb)
+    if not (tex and tex.SetVertexColor) then return end
+    if on then
+        SetLockedColor(tex, r, g, b)
+    else
+        lockedColors[tex] = nil
+        tex:SetVertexColor(nr or 1, ng or 1, nb or 1, 1)
+    end
+end
+
+-- The chat window background itself is left to Blizzard's own chat color and
+-- opacity settings (right-click a chat tab), so it is not touched here.
+
+-- Typing box under each chat window (ChatFrame1EditBoxMid etc.). Mid and FocusMid
+-- were seen in /fstack; Left/Right are the matching end pieces, skipped if missing.
+local CHAT_EDITBOX_SUFFIXES = {
+    "EditBoxLeft", "EditBoxMid", "EditBoxRight",
+    "EditBoxFocusLeft", "EditBoxFocusMid", "EditBoxFocusRight",
+}
+
+-- Chat tabs (ChatFrame1Tab.Middle etc.). Middle and ActiveMiddle were seen in
+-- /fstack. Highlight pieces are left alone so tabs still light up on hover.
+local CHAT_TAB_KEYS = {
+    "Left", "Middle", "Right", "ActiveLeft", "ActiveMiddle", "ActiveRight",
+}
+
+-- Square buttons beside the chat (channels, chat menu, friends list).
+local CHAT_BUTTONS = { "ChatFrameChannelButton", "ChatFrameMenuButton", "QuickJoinToastButton" }
+
+function DarkUI:ApplyChat()
+    local on = IsDarkened()
+    local r, g, b = GetDarkColor()
+
+    for i = 1, (NUM_CHAT_WINDOWS or 10) do
+        for _, suffix in ipairs(CHAT_EDITBOX_SUFFIXES) do
+            ApplyTint(_G["ChatFrame" .. i .. suffix], on, r, g, b)
+        end
+        local tab = _G["ChatFrame" .. i .. "Tab"]
+        if tab then
+            for _, key in ipairs(CHAT_TAB_KEYS) do
+                ApplyTint(tab[key], on, r, g, b)
+            end
+        end
+    end
+
+    for _, name in ipairs(CHAT_BUTTONS) do
+        local btn = _G[name]
+        if btn and btn.GetNormalTexture then
+            ApplyTint(btn:GetNormalTexture(), on, r, g, b)
+            ApplyTint(btn:GetPushedTexture(), on, r, g, b)
+        end
+    end
+end
+
+-- Minimap pieces found with /fstack.
+local MINIMAP_TEXTURES = {
+    "MinimapCluster.ZoneTextButton.StateTexture",
+    "MinimapCluster.ZoneTextButton.AddTexture",
+}
+
+-- The mail envelope is a small picture, so tinting it the full dark color turns it
+-- into a black blob. Instead it gets a dimmed tint (never darker than this floor,
+-- 0 = can go fully black, 1 = untouched) with a dark outline behind it.
+local MAIL_MIN_BRIGHTNESS = 0.45
+local MAIL_OUTLINE_SIZE = 1.5
+local mailOutline
+
+local function ApplyMailIcon(on, r, g, b)
+    local icon = MiniMapMailIcon
+    if not (icon and icon.SetVertexColor) then return end
+
+    if not on then
+        lockedColors[icon] = nil
+        icon:SetVertexColor(1, 1, 1, 1)
+        if mailOutline then mailOutline:Hide() end
+        return
+    end
+
+    local f = MAIL_MIN_BRIGHTNESS
+    SetLockedColor(icon, f + (1 - f) * r, f + (1 - f) * g, f + (1 - f) * b)
+
+    if not mailOutline then
+        -- A slightly larger copy of the envelope, one layer step behind it.
+        local layer, sublevel = icon:GetDrawLayer()
+        mailOutline = icon:GetParent():CreateTexture(nil, layer, nil, math.max(-8, (sublevel or 0) - 1))
+    end
+    local atlas = icon.GetAtlas and icon:GetAtlas()
+    if atlas then
+        mailOutline:SetAtlas(atlas)
+    else
+        mailOutline:SetTexture(icon:GetTexture())
+        mailOutline:SetTexCoord(icon:GetTexCoord())
+    end
+    mailOutline:ClearAllPoints()
+    mailOutline:SetPoint("TOPLEFT", icon, "TOPLEFT", -MAIL_OUTLINE_SIZE, MAIL_OUTLINE_SIZE)
+    mailOutline:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", MAIL_OUTLINE_SIZE, -MAIL_OUTLINE_SIZE)
+    mailOutline:SetVertexColor(r, g, b, 1)
+    mailOutline:Show()
+end
+
+function DarkUI:ApplyMinimapExtras()
+    local on = IsDarkened()
+    local r, g, b = GetDarkColor()
+
+    ApplyMailIcon(on, r, g, b)
+
+    for _, path in ipairs(MINIMAP_TEXTURES) do
+        ApplyTint(ResolvePath(path), on, r, g, b)
+    end
+
+    -- Day/night dial on the minimap. It has no name, so it is found by its art:
+    -- the child of MinimapContainer whose .Background uses the DayCycle atlas.
+    -- Both the sun/moon art and its ring (Frame-Cycle atlas) are tinted.
+    local container = ResolvePath("MinimapCluster.MinimapContainer")
+    if container and container.GetChildren then
+        for _, child in ipairs({ container:GetChildren() }) do
+            local bg = child.Background
+            if bg and bg.GetAtlas and bg:GetAtlas() == "UI-HUD-Minimap-DayCycle" then
+                ApplyTint(bg, on, r, g, b)
+                for _, region in ipairs({ child:GetRegions() }) do
+                    if region.GetAtlas and region:GetAtlas() == "UI-HUD-Minimap-Frame-Cycle" then
+                        ApplyTint(region, on, r, g, b)
+                    end
+                end
+            end
+        end
+    end
+
+    -- Round minimap buttons that other addons make through LibDBIcon
+    -- (LibDBIcon10_BugSack and so on). Only the gold ring (.border) is tinted.
+    if Minimap and Minimap.GetChildren then
+        for _, child in ipairs({ Minimap:GetChildren() }) do
+            local name = child.GetName and child:GetName()
+            if name and string.find(name, "^LibDBIcon10_") and child.border then
+                ApplyTint(child.border, on, r, g, b)
+            end
+        end
+    end
+end
+
+-- Class-colored strip in the clear box behind the player's name.
+-- Works on its own, whether "Darkened Bars" is on or off.
+local CLASS_NAME_SHADE = 0.85   -- 1 = full bright class color, lower = more muted/matte
+local CLASS_NAME_HEIGHT = 14     -- height of the strip above the health bar
+local classNameBg
+
+function DarkUI:ApplyClassColorFrame()
+    local db = ns:GetDB().darkUI
+    local container = ResolvePath("PlayerFrame.PlayerFrameContainer")
+    local health = PlayerFrame and (PlayerFrame.healthbar or PlayerFrameHealthBar)
+    if not (container and health) then return end
+
+    if not db.classColorFrames then
+        if classNameBg then classNameBg:Hide() end
+        return
+    end
+
+    local _, classFile = UnitClass("player")
+    local c = classFile and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classFile]
+    if not c then return end
+
+    if not classNameBg then
+        -- Lives on the same frame as the frame art (FrameTexture), on the lowest
+        -- layer, so the art's border sits on top and the color only shows
+        -- through the clear name box.
+        classNameBg = container:CreateTexture(nil, "BACKGROUND", nil, -8)
+    end
+    local s = CLASS_NAME_SHADE
+    classNameBg:SetColorTexture(c.r * s, c.g * s, c.b * s, 1)
+
+    -- Same width as the health bar, sitting right on top of it.
+    classNameBg:ClearAllPoints()
+    classNameBg:SetPoint("BOTTOMLEFT", health, "TOPLEFT", 0, 0)
+    classNameBg:SetPoint("BOTTOMRIGHT", health, "TOPRIGHT", 0, 0)
+    classNameBg:SetHeight(CLASS_NAME_HEIGHT)
+    classNameBg:Show()
+end
+
 function DarkUI:ApplyAll()
     local db = ns:GetDB().darkUI
     if not db then return end
@@ -588,6 +768,8 @@ function DarkUI:ApplyAll()
     self:ApplyBuffBorders()
     self:ApplyBarGap()
     self:ApplyGryphons()
+    self:ApplyChat()
+    self:ApplyMinimapExtras()
 
     self:ApplyFlatBars()
     self:ApplyClassPortraits()
@@ -596,8 +778,18 @@ end
 
 function DarkUI:OnEnable()
     self:ApplyGryphons()
+    self:ApplyClassColorFrame()
+    -- Run once more after the frame has finished its layout, so the width is right.
+    C_Timer.After(1, function() DarkUI:ApplyClassColorFrame() end)
     if IsDarkened() then
         self:ApplyAll()
+        -- Some addons make their minimap buttons a moment after login; catch those too.
+        C_Timer.After(3, function()
+            if IsDarkened() then
+                DarkUI:ApplyMinimapExtras()
+                DarkUI:ApplyChat()
+            end
+        end)
     end
 end
 
