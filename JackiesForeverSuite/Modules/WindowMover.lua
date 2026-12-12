@@ -92,18 +92,9 @@ local function HookWindow(frame)
     end)
 end
 
-function WindowMover:ApplyNoAutoClose()
-    if ns:IsCombatLocked() then return end
-    local db = ns:GetDB().windowMover
-    if not db or not db.enabled or not db.noAutoClose then return end
-    if UIPanelWindows then
-        for _, name in ipairs(MOVABLE_FRAMES) do
-            if UIPanelWindows[name] then
-                UIPanelWindows[name].allowOtherPanels = 1
-            end
-        end
-    end
-end
+-- "Keep several panels open" (NoAutoClose) was removed: it wrote into Blizzard's
+-- UIPanelWindows table, which taints Blizzard's panel manager and caused errors
+-- like ClearTarget() being blocked. Panels now close each other as Blizzard intends.
 
 function WindowMover:ScanFrames()
     for _, name in ipairs(MOVABLE_FRAMES) do
@@ -111,7 +102,11 @@ function WindowMover:ScanFrames()
             HookWindow(_G[name])
         end
     end
-    self:ApplyNoAutoClose()
+end
+
+-- The settings page for this module was removed, so it is always on.
+function WindowMover:OnInit()
+    ns:GetDB().windowMover.enabled = true
 end
 
 function WindowMover:OnEnable()

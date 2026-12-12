@@ -50,14 +50,13 @@ MakeFont("JFS_FontTitle", FONT_HEAD, 19, C.text)
 MakeFont("JFS_FontBrand", FONT_HEAD, 16, C.accent)
 
 local PAGES = {
-    { nav = "Quality of Life", desc = "Vendoring, repairs, quests and camera." },
-    { nav = "World Map",       desc = "What the map reveals and which icons it shows." },
-    { nav = "Tracker Bar",     desc = "One bar for XP, reputation, honor or rank." },
-    { nav = "Dark UI",         desc = "Darker action bars, bags and Blizzard panels." },
-    { nav = "Windows",         desc = "Move, scale and keep Blizzard windows open." },
-    { nav = "Buff Reminders",  desc = "Pick the buffs you want a nudge for when they drop." },
+    { nav = "Quality of Life" },
+    { nav = "World Map" },
+    { nav = "Tracker Bar" },
+    { nav = "Dark UI" },
+    { nav = "Buff Reminders" },
     { nav = "Mouseover Macros", desc = "Make a mouseover macro for any friendly spell in one click." },
-    { nav = "Swing Timer",     desc = "A darker look for Blizzard's weapon swing timer." },
+    { nav = "Swing Timer" },
 }
 
 ----------------------------------------------------------------------
@@ -298,6 +297,135 @@ local function CreateInput(parent, x, y, w, placeholder)
     return box
 end
 
+-- Color picker row: preview swatch, a button that opens Blizzard's color wheel,
+-- and a hex box. getColor returns { r, g, b }; setColor(r, g, b) saves and applies.
+local function HexOf(c)
+    return string.format("#%02X%02X%02X",
+        math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5))
+end
+
+local function CreateColorRow(parent, x, y, buttonLabel, getColor, setColor)
+    local swatchBorder = parent:CreateTexture(nil, "BACKGROUND")
+    swatchBorder:SetSize(24, 24)
+    swatchBorder:SetPoint("TOPLEFT", x, y)
+    Fill(swatchBorder, C.border)
+
+    local swatch = parent:CreateTexture(nil, "ARTWORK")
+    swatch:SetSize(22, 22)
+    swatch:SetPoint("CENTER", swatchBorder, "CENTER")
+
+    local hexBox = CreateInput(parent, x + 154, y, 90)
+    hexBox:SetMaxLetters(7)
+
+    local function Refresh()
+        local c = getColor()
+        swatch:SetColorTexture(c.r, c.g, c.b, 1)
+        hexBox:SetText(HexOf(c))
+    end
+    local function Set(r, g, b)
+        setColor(r, g, b)
+        Refresh()
+    end
+
+    hexBox:SetScript("OnEnterPressed", function(self)
+        local hex = string.gsub(self:GetText() or "", "[#%s]", "")
+        if string.len(hex) == 6 and string.find(hex, "^%x+$") then
+            Set(tonumber(string.sub(hex, 1, 2), 16) / 255,
+                tonumber(string.sub(hex, 3, 4), 16) / 255,
+                tonumber(string.sub(hex, 5, 6), 16) / 255)
+        else
+            Refresh()
+        end
+        self:ClearFocus()
+    end)
+    hexBox:SetScript("OnEscapePressed", function(self)
+        Refresh()
+        self:ClearFocus()
+    end)
+
+    local original     -- color before the wheel opened, put back on Cancel
+    CreateButton(parent, buttonLabel, x + 34, y, 110, 24, function()
+        local c = getColor()
+        original = { r = c.r, g = c.g, b = c.b }
+        ColorPickerFrame:SetupColorPickerAndShow({
+            r = c.r, g = c.g, b = c.b,
+            swatchFunc = function()
+                local r, g, b = ColorPickerFrame:GetColorRGB()
+                Set(r, g, b)
+            end,
+            cancelFunc = function()
+                if original then Set(original.r, original.g, original.b) end
+            end,
+        })
+    end)
+
+    parent:HookScript("OnShow", Refresh)
+    Refresh()
+end
+
+-- Simple dropdown: a box showing the chosen option; clicking opens the list.
+-- options = { { value = ..., label = "..." }, ... }
+local function CreateDropdown(parent, label, x, y, w, options, getter, setter)
+    local ROW_H = 24
+    Text(parent, "JFS_FontSmall", x, y, label)
+
+    local drop = CreateFrame("Button", nil, parent)
+    drop:SetPoint("TOPLEFT", x, y - 18)
+    drop:SetSize(w, 26)
+    AddBox(drop, C.surface, C.border)
+    local text = drop:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    text:SetPoint("LEFT", 10, 0)
+    text:SetPoint("RIGHT", -24, 0)
+    text:SetJustifyH("LEFT")
+    local arrow = drop:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    arrow:SetPoint("RIGHT", -10, 0)
+    arrow:SetText("v")
+    SetColor(arrow, C.muted)
+
+    local list = CreateFrame("Frame", nil, parent)
+    list:SetPoint("TOPLEFT", drop, "BOTTOMLEFT", 0, -2)
+    list:SetSize(w, #options * ROW_H + 2)
+    list:SetFrameLevel(parent:GetFrameLevel() + 20)
+    list:EnableMouse(true)          -- stops clicks falling through to the page below
+    AddBox(list, C.bg, C.accent)
+    list:Hide()
+
+    local function Refresh()
+        local cur = getter()
+        for _, opt in ipairs(options) do
+            if opt.value == cur then text:SetText(opt.label) end
+        end
+    end
+
+    for i, opt in ipairs(options) do
+        local row = CreateFrame("Button", nil, list)
+        row:SetPoint("TOPLEFT", 1, -1 - (i - 1) * ROW_H)
+        row:SetSize(w - 2, ROW_H)
+        local hover = row:CreateTexture(nil, "BACKGROUND")
+        hover:SetAllPoints()
+        Fill(hover, C.hover)
+        hover:Hide()
+        local rowText = row:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+        rowText:SetPoint("LEFT", 10, 0)
+        rowText:SetText(opt.label)
+        row:SetScript("OnEnter", function() hover:Show() end)
+        row:SetScript("OnLeave", function() hover:Hide() end)
+        row:SetScript("OnClick", function()
+            list:Hide()
+            setter(opt.value)
+            Refresh()
+        end)
+    end
+
+    drop:SetScript("OnEnter", function(self) Fill(self.boxBorder, C.accent) end)
+    drop:SetScript("OnLeave", function(self) Fill(self.boxBorder, C.border) end)
+    drop:SetScript("OnClick", function() list:SetShown(not list:IsShown()) end)
+    parent:HookScript("OnShow", Refresh)
+    parent:HookScript("OnHide", function() list:Hide() end)
+    Refresh()
+    return drop
+end
+
 ----------------------------------------------------------------------
 -- Window
 ----------------------------------------------------------------------
@@ -309,7 +437,7 @@ local function SelectTab(index)
         b:SetSelected(i == index)
     end
     pageTitle:SetText(PAGES[index].nav)
-    pageDesc:SetText(PAGES[index].desc)
+    pageDesc:SetText(PAGES[index].desc or "")
 end
 
 local function CreateNavButton(parent, index, label)
@@ -485,10 +613,10 @@ local function BuildSettingsWindow()
         CreateSlider(p, "Camera zoom factor", COL2, -262, 1.0, 2.6, 0.1,
             function() return db.qol.cameraZoomFactor end,
             function(v) db.qol.cameraZoomFactor = v; ApplyCVars() end)
-        CreateCheckbox(p, "Disable Screen Effects (ffxGlow / ffxDeath / ffxNether)", 0, -304,
+        CreateCheckbox(p, "Disable Screen Effects", 0, -304,
             function() return db.qol.disableScreenEffects end,
             function(v) db.qol.disableScreenEffects = v; ApplyCVars() end)
-        CreateCheckbox(p, "Disable Drunken Haze (ffxDrunk)", 0, -332,
+        CreateCheckbox(p, "Disable Drunken Haze", 0, -332,
             function() return db.qol.disableDrunkHaze end,
             function(v) db.qol.disableDrunkHaze = v; ApplyCVars() end)
         CreateCheckbox(p, "Keep Audio Synced to OS Default Output Device", 0, -360,
@@ -581,17 +709,8 @@ local function BuildSettingsWindow()
         CreateCheckbox(p, "Hide Blizzard Default XP Bar", 0, -332,
             function() return db.tracker.hideBlizzardXP end,
             function(v) db.tracker.hideBlizzardXP = v; Refresh() end)
-        CreateCheckbox(p, "Auto-Hide XP Mode at Max Level", 0, -360,
-            function() return db.tracker.autoHideMaxXP end,
-            function(v) db.tracker.autoHideMaxXP = v; Refresh() end)
-        CreateCheckbox(p, "Auto-Switch to Honor at Max Level", 0, -388,
-            function() return db.tracker.autoSwitchMaxLevel end,
-            function(v) db.tracker.autoSwitchMaxLevel = v; Refresh() end)
         CreateButton(p, "Reset Session Timer", COL2, -330, 170, 26, function()
             if ns.modules.TrackerBar then ns.modules.TrackerBar:ResetSession() end
-        end)
-        CreateButton(p, "Cycle Watched Faction", COL2, -364, 170, 26, function()
-            if ns.modules.TrackerBar then ns.modules.TrackerBar:CycleFaction() end
         end)
     end
 
@@ -602,6 +721,8 @@ local function BuildSettingsWindow()
             if ns.modules.DarkUI then ns.modules.DarkUI:ApplyAll() end
             -- The swing timer frame uses the bar color too.
             if ns.modules.SwingTimer then ns.modules.SwingTimer:Apply() end
+            -- So does the frame of the "Dark Blizzard" cast bar style.
+            if ns.modules.CastBar then ns.modules.CastBar:Apply() end
         end
 
         CreateSection(p, "Bars", 0)
@@ -622,9 +743,6 @@ local function BuildSettingsWindow()
 
         local hexBox = CreateInput(p, 154, -52, 90)
         hexBox:SetMaxLetters(7)
-
-        local hexHint = Text(p, "JFS_FontSmall", 0, -84,
-            "Pick a color, or type a hex code like #1A1A1A and press Enter.")
 
         local function ColorToHex(c)
             return string.format("#%02X%02X%02X",
@@ -812,44 +930,11 @@ local function BuildSettingsWindow()
             function(v) db.darkUI.hideGryphons = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyGryphons() end end)
     end
 
-    -- Page 5: Windows
+    -- (The Windows page was removed: Window Mover is always on, see WindowMover:OnInit.)
+
+    -- Page 5: Buff Reminders
     do
         local p = panels[5]
-
-        CreateSection(p, "General", 0)
-        CreateCheckbox(p, "Enable BlizzMove (Drag & Scale Blizzard Windows)", 0, -24,
-            function() return db.windowMover.enabled end,
-            function(v) db.windowMover.enabled = v end)
-        CreateCheckbox(p, "NoAutoClose (Keep Multiple Panels Open)", 0, -52,
-            function() return db.windowMover.noAutoClose end,
-            function(v) db.windowMover.noAutoClose = v; if ns.modules.WindowMover then ns.modules.WindowMover:ApplyNoAutoClose() end end)
-
-        CreateSection(p, "Controls", -88)
-        local controls = {
-            { "Drag",                "Move any supported Blizzard window." },
-            { "Ctrl + Wheel",        "Scale the window under the cursor." },
-            { "Ctrl + Right-Click",  "Reset that window's scale." },
-            { "Shift + Right-Click", "Reset that window's position." },
-        }
-        for i, c in ipairs(controls) do
-            local rowY = -112 - (i - 1) * 30
-            local chip = CreateFrame("Frame", nil, p)
-            chip:SetPoint("TOPLEFT", 0, rowY)
-            chip:SetSize(140, 22)
-            AddBox(chip, C.surface, C.border)
-            local key = chip:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
-            key:SetPoint("CENTER")
-            key:SetText(c[1])
-            SetColor(key, C.accent)
-            Text(p, "JFS_FontBody", 156, rowY - 4, c[2])
-        end
-        Text(p, "JFS_FontSmall", 0, -112 - 4 * 30 - 6,
-            "Positions are kept through /reload and reset on a fresh login.")
-    end
-
-    -- Page 6: Buff Reminders
-    do
-        local p = panels[6]
         local function Module() return ns.modules.BuffReminders end
         local function GetIcon(name)
             local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
@@ -865,9 +950,7 @@ local function BuildSettingsWindow()
 
         CreateSection(p, (className or "Class") .. " buffs", -38)
         local hint = Text(p, "JFS_FontSmall", 0, -58)
-        if #catalog > 0 then
-            hint:SetText("Checked buffs get a reminder when missing. One aura, blessing, etc. at a time. Faded = not learned.")
-        else
+        if #catalog == 0 then
             hint:SetText("No built-in buff list for this class. Add buffs by name below.")
         end
 
@@ -963,9 +1046,9 @@ local function BuildSettingsWindow()
         end)
     end
 
-    -- Page 7: Mouseover Macros
+    -- Page 6: Mouseover Macros
     do
-        local p = panels[7]
+        local p = panels[6]
         local function Module() return ns.modules.MacroMaker end
         local selected = nil      -- the chosen spell: { name, icon, spellID }
         local spells = {}
@@ -1080,8 +1163,6 @@ local function BuildSettingsWindow()
             end
         end)
 
-        Text(p, "JFS_FontSmall", DROP_W + 14, -31, "Learned spells you can cast on friends.")
-
         CreateSection(p, "Macro", -76)
         CreateSegmented(p, "Save as", 0, -98,
             {
@@ -1114,8 +1195,6 @@ local function BuildSettingsWindow()
         preview:SetWidth(PAGE_W)
         preview:SetJustifyV("TOP")
         SetColor(preview, C.muted)
-        Text(p, "JFS_FontSmall", 0, -306,
-            "Hover a friendly player to cast on them; with no one under the mouse it casts on your target.")
 
         -- Re-read the spellbook each time the page opens, so new spells show up.
         p:HookScript("OnShow", function()
@@ -1134,20 +1213,45 @@ local function BuildSettingsWindow()
         p:HookScript("OnHide", function() list:Hide() end)
     end
 
-    -- Page 8: Swing Timer
+    -- Page 7: Swing Timer
     do
-        local p = panels[8]
+        local p = panels[7]
         local function Apply() if ns.modules.SwingTimer then ns.modules.SwingTimer:Apply() end end
+        local function ApplyCast() if ns.modules.CastBar then ns.modules.CastBar:Apply() end end
 
-        CreateSection(p, "Look", 0)
-        CreateCheckbox(p, "Dark Swing Timer (black bar, crimson fill)", 0, -24,
+        CreateSection(p, "Swing Timer", 0)
+        CreateCheckbox(p, "Better Swing Timer", 0, -24,
             function() return db.swingTimer.darkStyle end,
             function(v) db.swingTimer.darkStyle = v; Apply() end)
+        CreateColorRow(p, 0, -52, "Fill Color",
+            function() return db.swingTimer.color end,
+            function(r, g, b) db.swingTimer.color = { r = r, g = g, b = b }; Apply() end)
 
-        CreateSection(p, "Showing the bar", -60)
-        local help = Text(p, "JFS_FontSmall", 0, -84,
-            "The bar itself is Blizzard's. Move it, and choose when it shows, in Edit Mode (Esc > Edit Mode).")
-        help:SetWidth(PAGE_W)
+        CreateSection(p, "Cast Bar", -120)
+        CreateCheckbox(p, "Better Cast Bar", 0, -144,
+            function() return db.castBar.enabled end,
+            function(v) db.castBar.enabled = v; ApplyCast() end)
+        CreateCheckbox(p, "Unlock (drag to move)", COL2, -144,
+            function() return db.castBar.unlocked end,
+            function(v) db.castBar.unlocked = v; ApplyCast() end)
+        CreateButton(p, "Reset Position", COL2, -190, 140, 26, function()
+            if ns.modules.CastBar then ns.modules.CastBar:ResetPosition() end
+        end)
+        CreateColorRow(p, 0, -232, "Fill Color",
+            function() return db.castBar.color end,
+            function(r, g, b) db.castBar.color = { r = r, g = g, b = b }; ApplyCast() end)
+        CreateCheckbox(p, "Show Latency (red slit)", COL2, -235,
+            function() return db.castBar.showLatency end,
+            function(v) db.castBar.showLatency = v; ApplyCast() end)
+        -- Made after the rows below it, so its open list draws on top of them.
+        CreateDropdown(p, "Style", 0, -172, 244, {
+                { value = "classic",  label = "Classic" },
+                { value = "rounded",  label = "Rounded" },
+                { value = "blizzard", label = "Dark Blizzard" },
+                { value = "slim",     label = "Slim" },
+            },
+            function() return db.castBar.style end,
+            function(v) db.castBar.style = v; ApplyCast() end)
     end
 
     SelectTab(1)

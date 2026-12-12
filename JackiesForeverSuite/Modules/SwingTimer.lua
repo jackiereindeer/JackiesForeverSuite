@@ -13,7 +13,13 @@ local BAR_TEX = "Interface\\TargetingFrame\\UI-StatusBar"
 
 -- Look of the dark style. Each is r, g, b, alpha (0 to 1).
 local BAR_BACKGROUND = { 0.03, 0.03, 0.04, 0.92 }   -- the empty bar: near black
-local BAR_FILL       = { 0.68, 0.16, 0.16, 1 }      -- the filling part: deep crimson
+-- The filling part comes from the color wheel on the Swing Timer page
+-- (db.swingTimer.color, deep crimson by default).
+local function GetFillColor()
+    local c = ns:GetDB().swingTimer.color
+    if c then return c.r, c.g, c.b end
+    return 0.68, 0.16, 0.16
+end
 -- The frame around the bar follows your Dark UI bar color (the color wheel).
 -- This is only used when "Darkened Bars" is off.
 local BAR_BORDER     = { 0.10, 0.10, 0.12, 1 }
@@ -42,7 +48,8 @@ local function StyleBar(frame, on)
         border:SetVertexColor(r, g, b, 1)
         bar:SetStatusBarTexture(BAR_TEX)
         -- Setting a bar texture resets its color to white, so the color comes after.
-        bar:SetStatusBarColor(BAR_FILL[1], BAR_FILL[2], BAR_FILL[3], BAR_FILL[4])
+        local fr, fg, fb = GetFillColor()
+        bar:SetStatusBarColor(fr, fg, fb, 1)
     else
         bg:SetAtlas(BLIZZ_BACKGROUND_ATLAS)
         border:SetVertexColor(1, 1, 1, 1)

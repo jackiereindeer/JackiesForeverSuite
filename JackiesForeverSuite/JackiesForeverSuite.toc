@@ -17,4 +17,5 @@ Modules\WindowMover.lua
 Modules\BuffReminders.lua
 Modules\MacroMaker.lua
 Modules\SwingTimer.lua
+Modules\CastBar.lua
 Modules\FutureHooks.lua

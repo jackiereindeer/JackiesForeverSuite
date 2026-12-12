@@ -54,7 +54,6 @@ ns.defaults = {
     },
     windowMover = {
         enabled = true,
-        noAutoClose = true,
     },
     buffReminders = {
         enabled = true,
@@ -68,7 +67,19 @@ ns.defaults = {
         classBuffs = {},
     },
     swingTimer = {
-        darkStyle = true,       -- dark bar with a soft red fill on Blizzard's swing timer
+        darkStyle = true,       -- "Better Swing Timer": dark bar on Blizzard's swing timer
+        color = { r = 0.68, g = 0.16, b = 0.16 },   -- fill color (deep crimson)
+    },
+    castBar = {
+        enabled = true,         -- our cast bar on, Blizzard's player cast bar off
+        unlocked = false,       -- true = sample bar shown and draggable
+        style = "classic",      -- "classic", "rounded", "blizzard", "slim"
+        showLatency = true,     -- red slit at the end of the bar for your lag
+        color = { r = 0.95, g = 0.75, b = 0.15 },   -- fill color (gold)
+        point = "CENTER",
+        relPoint = "CENTER",
+        x = 0,
+        y = -180,
     },
     macroMaker = {
         perCharacter = true,    -- true = character macros, false = account macros
