@@ -35,6 +35,7 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 | 8 | Quest Items Sparkle (5d), DoT Calculator (5e) |
 | 9 | World Map flight pins, raids, map reveal (5f), Spells I Can Learn tab (5g) |
 | 10 | BetterFishing and the `/jfs fishing` window (5h) |
+| 12 | Quick Keybind button (5k) |
 | 11 | Full review and cleanup (section 3), Fishing settings page (5i), more dark panels (5j), handoff rewrite, push |
 
 Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, BetterFishing, TrainingTab, CastBar. (FutureHooks, an empty placeholder, was deleted in session 11.) The settings window opens with `/jfs` (advertised) or `/reindeer` (hidden easter egg). It refuses to open in combat but can always be closed. `/jfs fishing` opens the fishing window.
@@ -197,6 +198,9 @@ Page 9 "Fishing" in the settings window has one centered primary button, "Open F
 ### 5j. More dark panels (session 11, parallel chat) [code, untested]
 In `DarkUI.lua`: `DarkenFrame` now tints both a `NineSlice` child and a `Border` child (the escape menu uses `GameMenuFrame.Border`). New `PANELS` table darkens `SocialUIFrame` (friends list), `CatalogShopFrame` (shop), `GameMenuFrame` (escape menu) and `SettingsPanel` (options), plus their listed background textures (frame names from the user's `/fstack`). `ApplyPanels` runs in `ApplyAll` and hooks each panel's `OnShow` once to re-apply. When Darkened Bars is off the same code sets white, restoring Blizzard's look.
 
+### 5k. Quick Keybind button (session 12) [code, untested]
+Sidebar button "Quick Keybind" in `Core/UI.lua`, above Reload UI. Does what Blizzard's options button does (`Blizzard_SettingsDefinitions_Frame/Mainline/KeybindingsOverrides.lua`): hides our window, then `QuickKeybindFrame:Show()`. Refuses in combat; loads `Blizzard_QuickKeybind` if the frame is missing. Risk: the call comes from addon code, so a taint error from the action bar grid functions is possible; check BugSack. Blizzard reopens its own options panel when quick keybind mode ends.
+
 ### Other design facts still in force [code]
 Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `BAR_GAP_FRAMES` = MultiBarBottomLeft, MultiBarBottomRight, StanceBar, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`. `TrackerBar.lua`: `BOTTOM_TEXT_DROP 7`.
 
@@ -207,7 +211,7 @@ Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_
 ### Done
 - **License:** MIT (`LICENSE` at the repo root and in `JackiesForeverSuite/LICENSE` so it ships). Copyright line "JackieReindeer" (a guess; the user can change it). Poppins stays under its own OFL. Trainer data credit in `THIRD_PARTY.txt`.
 - **Copied-code scan (session 5):** only generic WoW boilerplate matched other installed addons. Exact-match only.
-- **GitHub release v0.1.0 (session 5):** https://github.com/jackiereindeer/JackiesForeverSuite/releases/tag/v0.1.0. Old UI. No newer GitHub release exists yet; making one needs the user's go-ahead.
+- **GitHub releases:** v0.1.0 (session 5, old UI), v0.1.1 (earlier on 2026-12-12, new settings look, made by another chat) and **v0.2.0 (session 11, everything in this handoff)**: https://github.com/jackiereindeer/JackiesForeverSuite/releases/tag/v0.2.0 with `JackiesForeverSuite-v0.2.0.zip` attached. The zip is built from the repo as of the coral prefix commit. If code changes after that, the release zip is stale: rebuild it and run `gh release upload v0.2.0 <zip> --clobber`.
 - **Session 11:** code pushed to GitHub; zip `C:\Users\braej\Documents\JackiesForeverSuite-v0.2.0.zip` built locally for the CurseForge update (not published anywhere by Claude).
 - **Logo:** `Branding/jfs-logo-400.png`, 400x400, old rose accent.
 
@@ -306,7 +310,7 @@ Observed:
 
 1. **Check the session 11 changes in game** (full restart, because a `.toc` line was removed): the QoL camera zoom and screen effect options still apply, and unticking one puts the old setting back; the tracker bar still updates Rep, Honor and Rank values; map pins still sit above quest icons; the new Fishing page button opens the fishing window; the friends list, shop, escape menu and options window are dark with Darkened Bars on and normal with it off. Then read `!BugGrabber.lua` for errors naming JackiesForeverSuite.
 2. **CurseForge:** confirm the v0.2.0 upload went through. If it fails again, ask for the exact error or the Network tab response.
-3. **GitHub release v0.2.0** with the zip, so friends get the current version (needs the user's go-ahead: it publishes).
+3. Done in session 11: GitHub release v0.2.0 (section 6). Friends download the zip from that page.
 4. **Seal Twister:** at level 40 with the talent, run `/jfsseal` with an Echo up and fix `ECHO_NAMES`.
 5. **World Map:** fix the dungeon coordinates that disagree with ForeverDungeonJournal if the user wants; confirm the Mount Hyjal map ID with `/run print(C_Map.GetBestMapForUnit("player"))` in Hyjal.
 6. Open questions from session 11 the user has not answered yet: delete `NOTES.md`; keep or remove the Window Mover Shift+right-click reset; switch dungeon coordinates to ForeverDungeonJournal's; whether "JackieReindeer" is the right license name; version 0.2.0 (picked by Claude). Answered: chat prefix is now coral.

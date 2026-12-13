@@ -1089,6 +1089,26 @@ local function BuildSettingsWindow()
     reloadBtn:ClearAllPoints()
     reloadBtn:SetPoint("BOTTOMLEFT", 20, 46)
 
+    -- Quick Keybind: the same thing Blizzard's options button does (it closes
+    -- the options panel and shows QuickKeybindFrame). We close our window first.
+    local quickBindBtn = CreateButton(sidebar, "Quick Keybind", 0, 0, SIDEBAR_W - 40, 26, function()
+        if ns:IsCombatLocked() then
+            ns:Print("Quick Keybind can't be opened in combat.")
+            return
+        end
+        if not QuickKeybindFrame and C_AddOns and C_AddOns.LoadAddOn then
+            pcall(C_AddOns.LoadAddOn, "Blizzard_QuickKeybind")
+        end
+        if not QuickKeybindFrame then
+            ns:Print("Quick Keybind isn't available in this client.")
+            return
+        end
+        mainFrame:Hide()
+        QuickKeybindFrame:Show()
+    end)
+    quickBindBtn:ClearAllPoints()
+    quickBindBtn:SetPoint("BOTTOMLEFT", 20, 78)
+
     local footer = sidebar:CreateFontString(nil, "OVERLAY", "JFS_FontSmall")
     footer:SetFontObject("JFS_FontFooter")
     footer:SetPoint("BOTTOM", sidebar, "BOTTOM", 0, 20)
