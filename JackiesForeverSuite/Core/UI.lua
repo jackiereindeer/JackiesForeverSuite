@@ -1844,7 +1844,7 @@ local function BuildSettingsWindow()
         CreateCheckbox(p, "Class Color Frames", 0, -212,
             function() return db.darkUI.classColorFrames end,
             function(v) db.darkUI.classColorFrames = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyClassColorFrame() end end)
-        CreateCheckbox(p, "Class-Colored / Class Icon Player Portraits", 0, -180,
+        CreateCheckbox(p, "Class Icon Portraits", 0, -180,
             function() return db.darkUI.classPortraits end,
             function(v) db.darkUI.classPortraits = v; ApplyAll() end)
 
