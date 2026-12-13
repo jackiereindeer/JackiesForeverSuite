@@ -138,6 +138,19 @@ local PANELS = {
     { frame = "SettingsPanel", textures = { "SettingsPanel.Bg" } },
 }
 
+-- Bag windows (names from Blizzard's ContainerFrame.xml): the combined
+-- backpack, and ContainerFrame1-6 for separate bags (6 is the reagent bag).
+-- Their background (.Bg) and gold-count border (.MoneyFrame.Border) are child
+-- frames made of several textures, listed under "frames".
+do
+    local bagFrames = { "ContainerFrameCombinedBags" }
+    for i = 1, 6 do bagFrames[#bagFrames + 1] = "ContainerFrame" .. i end
+    for _, name in ipairs(bagFrames) do
+        PANELS[#PANELS + 1] = { frame = name, textures = {},
+            frames = { name .. ".Bg", name .. ".MoneyFrame.Border" } }
+    end
+end
+
 local function DarkenPanel(panel)
     local frame = ResolvePath(panel.frame)
     if not frame then return end
@@ -147,6 +160,17 @@ local function DarkenPanel(panel)
         local tex = ResolvePath(path)
         if tex and tex.SetVertexColor then
             tex:SetVertexColor(r, g, b, 1)
+        end
+    end
+    -- Child frames whose textures all get the dark color.
+    for _, path in ipairs(panel.frames or {}) do
+        local part = ResolvePath(path)
+        if part and part.GetRegions then
+            for _, region in ipairs({ part:GetRegions() }) do
+                if region.GetObjectType and region:GetObjectType() == "Texture" then
+                    region:SetVertexColor(r, g, b, 1)
+                end
+            end
         end
     end
 end
