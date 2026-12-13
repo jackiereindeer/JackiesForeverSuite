@@ -47,7 +47,7 @@ ns.defaults = {
         enabled = true,
         color = { r = 0.18, g = 0.18, b = 0.22 },
         flatBars = true,
-        classPortraits = true,
+        classPortraits = false,    -- class icon instead of the 3D head on player portraits
         hideHotkeys = false,
         hideMacroText = false,
         hideGryphons = false,

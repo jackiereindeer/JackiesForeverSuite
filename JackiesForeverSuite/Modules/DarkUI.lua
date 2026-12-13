@@ -183,25 +183,46 @@ function DarkUI:ApplyFlatBars()
     end
 end
 
-function DarkUI:ApplyClassPortraits()
-    if self.portraitHooked then return end
-    self.portraitHooked = true
+-- Unit frames whose portrait we may have swapped for a class icon. Used to
+-- redraw them right away when the setting changes.
+local PORTRAIT_FRAMES = {
+    "PlayerFrame", "TargetFrame", "TargetFrameToT", "FocusFrame", "FocusFrameToT",
+    "PartyMemberFrame1", "PartyMemberFrame2", "PartyMemberFrame3", "PartyMemberFrame4",
+}
 
-    if UnitFramePortrait_Update then
+function DarkUI:ApplyClassPortraits()
+    if UnitFramePortrait_Update and not self.portraitHooked then
+        self.portraitHooked = true
         hooksecurefunc("UnitFramePortrait_Update", function(self)
+            if not self.portrait then return end
             local db = ns:GetDB().darkUI
-            if not db.enabled or not db.classPortraits then return end
-            if self.portrait and self.unit and UnitIsPlayer(self.unit) then
-                local _, class = UnitClass(self.unit)
+            local unit = self.unit
+            if db.enabled and db.classPortraits and unit and UnitIsPlayer(unit) then
+                local _, class = UnitClass(unit)
                 local coords = class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[class]
                 if coords then
                     self.portrait:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
                     self.portrait:SetTexCoord(unpack(coords))
+                    self.jfsClassIcon = true
+                    return
                 end
-            elseif self.portrait then
+            end
+            -- Blizzard just drew the normal portrait; undo our class icon cropping.
+            if self.jfsClassIcon then
                 self.portrait:SetTexCoord(0, 1, 0, 1)
+                self.jfsClassIcon = nil
             end
         end)
+    end
+
+    -- Redraw now so ticking or unticking the setting shows without a target change.
+    if UnitFramePortrait_Update then
+        for _, name in ipairs(PORTRAIT_FRAMES) do
+            local f = _G[name]
+            if f and f.portrait and f.unit then
+                pcall(UnitFramePortrait_Update, f)
+            end
+        end
     end
 end
 
