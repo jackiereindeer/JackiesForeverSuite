@@ -41,7 +41,7 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 | 12 | Quick Keybind button (5k) |
 | 13 | Candy-cane restyle of all our windows (5l), Fredoka and Nunito fonts, version 0.3.0 |
 
-Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, BetterFishing, TrainingTab, CastBar. (FutureHooks, an empty placeholder, was deleted in session 11.) The settings window opens with `/jfs` (advertised) or `/reindeer` (hidden easter egg). It refuses to open in combat but can always be closed. `/jfs fishing` opens the fishing window.
+Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, BetterFishing, TrainingTab, CastBar. (FutureHooks, an empty placeholder, was deleted in session 11.) The settings window opens with `/jfs` (advertised) or `/reindeer` (hidden easter egg). In combat it says it will open when combat ends and then opens; it can always be closed. `/jfs fishing` opens the fishing window.
 
 The client is a modern retail-style engine (`NineSlice`, `MainActionBar`, `C_Spell`, `C_UnitAuras`) with Classic-era content [old].
 
