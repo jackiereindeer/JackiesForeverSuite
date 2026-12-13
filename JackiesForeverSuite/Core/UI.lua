@@ -303,8 +303,11 @@ local function StripedPill(holder, layer, sub, tile)
     Layout()
 end
 
--- Faint polka dots over an area of frame. Dots closer than margin to an edge are skipped.
+-- Faint polka dots over an area of frame. Dots closer than margin to an edge
+-- are skipped. Returns the dots; each knows its position (dotX, dotY) from
+-- the frame's top left, so a frame that changes size can hide the ones outside.
 local function AddDots(frame, x0, y0, w, h, layers, alpha, margin)
+    local dots = {}
     for _, d in ipairs(layers) do
         for gx = d.ox + d.step / 2, w, d.step do
             for gy = d.oy + d.step / 2, h, d.step do
@@ -312,10 +315,13 @@ local function AddDots(frame, x0, y0, w, h, layers, alpha, margin)
                     local dot = Circle(frame, "BORDER", -8, d.size, d.color)
                     dot:SetAlpha(alpha)
                     dot:SetPoint("CENTER", frame, "TOPLEFT", x0 + gx, -(y0 + gy))
+                    dot.dotX, dot.dotY = x0 + gx, y0 + gy
+                    dots[#dots + 1] = dot
                 end
             end
         end
     end
+    return dots
 end
 
 -- Rounded box with an outline: the outline color fills the whole shape and

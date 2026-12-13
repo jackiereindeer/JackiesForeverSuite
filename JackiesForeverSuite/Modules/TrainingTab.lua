@@ -30,6 +30,10 @@ local TITLE_INSET = 84            -- clears the round spellbook portrait that si
 local ROW_GAP = 6
 local SECTION_GAP = 18
 local ROW_RADIUS = 10
+local DOT_MARGIN = 20
+-- Dots are made once for the largest spellbook (both pages) and the ones
+-- outside the panel's current size are hidden (the book can be half width).
+local DOT_AREA_W, DOT_AREA_H = 1600, 1100
 
 -- Colors, shapes and fonts come from the settings window (ns.Style, Core/UI.lua),
 -- so this panel matches it. Bucket colors are keys of that color table.
@@ -42,7 +46,7 @@ local BUCKETS = {
 local GOLD, SILVER, COPPER = "|cffa8740b", "|cff6e6e78", "|cffa65a32"
 local RANK_COLOR = "|cff7a4e43"
 
-local panel, tabButton, scroll, content, titleText, discountText
+local panel, tabButton, bookTab, scroll, content, titleText, discountText
 local headers, rows = {}, {}
 local book
 local attached = false
@@ -426,17 +430,12 @@ local function ClosePanel()
     if panel then panel:Hide() end
 end
 
-local function TogglePanel()
-    if not panel then return end
-    if panel:IsShown() then
-        panel:Hide()
-    else
-        panel:Show()
-    end
+local function OpenPanel()
+    if panel then panel:Show() end
 end
 
--- The tab is a candy button; while the panel is open it turns into a cream
--- pill with dark red text, like the selected page in the settings window.
+-- Tabs are candy buttons; the active one turns into a cream pill with dark
+-- red text, like the selected page in the settings window.
 local function StyleTab(button, active)
     button.activeEdge:SetShown(active)
     button.activeFill:SetShown(active)
@@ -445,6 +444,32 @@ local function StyleTab(button, active)
     else
         Style().RestyleButton(button, false)
     end
+end
+
+local function StyleTabs()
+    local open = panel:IsShown()
+    StyleTab(tabButton, open)
+    StyleTab(bookTab, not open)
+end
+
+-- isActive() says whether this tab's page is the one showing.
+local function MakeTab(label, width, onClick, isActive)
+    local S = Style()
+    local b = S.CreateButton(PlayerSpellsFrame, label, 0, 0, width, 30, onClick)
+    b:ClearAllPoints()
+    b:SetFrameLevel(book:GetFrameLevel() + 120)
+    b.activeEdge = S.Pill(b, { sub = -3, color = S.C.redDark })
+    b.activeFill = S.Pill(b, { sub = -2, inset = 2, color = S.C.cream })
+    b:SetScript("OnEnter", function(self)
+        if not isActive() then S.RestyleButton(self, true) end
+    end)
+    b:SetScript("OnLeave", function(self) StyleTab(self, isActive()) end)
+    return b
+end
+
+local function ShowTabs(shown)
+    tabButton:SetShown(shown)
+    bookTab:SetShown(shown)
 end
 
 local function BuildFrames()
@@ -457,10 +482,18 @@ local function BuildFrames()
     panel:Hide()
     panel.bg = FlatTexture(panel, "BACKGROUND", C.bg)
     panel.bg:SetAllPoints()
-    local w, h = panel:GetSize()
-    if w and h and w > 0 and h > 0 then
-        S.AddDots(panel, 0, TOP_BAR + TRIM_H, w, h - TOP_BAR - TRIM_H, S.CONTENT_DOTS, S.CONTENT_DOT_ALPHA, 20)
+    local dots = S.AddDots(panel, 0, TOP_BAR + TRIM_H, DOT_AREA_W, DOT_AREA_H,
+        S.CONTENT_DOTS, S.CONTENT_DOT_ALPHA, DOT_MARGIN)
+    local function FitDots()
+        local w, h = panel:GetSize()
+        w, h = w or 0, h or 0
+        for _, dot in ipairs(dots) do
+            dot:SetShown(dot.dotX < w - DOT_MARGIN and dot.dotY < h - DOT_MARGIN)
+        end
     end
+    panel:HookScript("OnSizeChanged", FitDots)
+    panel:HookScript("OnShow", FitDots)
+    FitDots()
 
     -- Chocolate top bar, then a coral strip with cream scallops hanging down.
     local bar = FlatTexture(panel, "ARTWORK", C.sidebar)
@@ -507,27 +540,23 @@ local function BuildFrames()
         self:SetVerticalScroll(target)
     end)
 
-    panel:SetScript("OnShow", function()
-        StyleTab(tabButton, true)
+    panel:HookScript("OnShow", function()
+        StyleTabs()
         QueueRefresh()
     end)
-    panel:SetScript("OnHide", function()
-        StyleTab(tabButton, false)
+    panel:HookScript("OnHide", function()
+        StyleTabs()
         GameTooltip:Hide()
     end)
 
-    tabButton = S.CreateButton(PlayerSpellsFrame, "Spells I Can Learn", 0, 0, 170, 30, TogglePanel)
-    tabButton:ClearAllPoints()
+    -- Two tabs under the bottom right of the spellbook: the normal spellbook
+    -- and ours. Clicking a tab shows its page; it never toggles.
+    tabButton = MakeTab("Spells I Can Learn", 170, OpenPanel, function() return panel:IsShown() end)
     tabButton:SetPoint("TOPRIGHT", PlayerSpellsFrame, "BOTTOMRIGHT", -24, 2)
-    tabButton:SetFrameLevel(book:GetFrameLevel() + 120)
-    tabButton.activeEdge = S.Pill(tabButton, { sub = -3, color = C.redDark })
-    tabButton.activeFill = S.Pill(tabButton, { sub = -2, inset = 2, color = C.cream })
-    tabButton:SetScript("OnEnter", function(self)
-        if not panel:IsShown() then S.RestyleButton(self, true) end
-    end)
-    tabButton:SetScript("OnLeave", function(self) StyleTab(self, panel:IsShown()) end)
-    StyleTab(tabButton, false)
-    tabButton:SetShown(book:IsVisible())
+    bookTab = MakeTab("Spellbook", 120, ClosePanel, function() return not panel:IsShown() end)
+    bookTab:SetPoint("RIGHT", tabButton, "LEFT", -8, 0)
+    StyleTabs()
+    ShowTabs(book:IsVisible())
 end
 
 ----------------------------------------------------------------------
@@ -546,12 +575,12 @@ local function Attach()
         return
     end
     book:HookScript("OnShow", function()
-        tabButton:Show()
+        ShowTabs(true)
         if panel:IsShown() then QueueRefresh() end
     end)
     book:HookScript("OnHide", function()
         panel:Hide()
-        tabButton:Hide()
+        ShowTabs(false)
     end)
 end
 
