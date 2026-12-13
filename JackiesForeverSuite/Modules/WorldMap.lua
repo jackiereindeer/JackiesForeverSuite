@@ -17,12 +17,14 @@ local TRANSPORT_PINS = {
 }
 
 local DUNGEON_PINS = {
-    [1455] = { { x = 0.49, y = 0.50, name = "Hall of Thanes (Forever)", level = "13-18", kind = "Dungeon" } },
+    [1455] = { { x = 0.435, y = 0.52, name = "Hall of Thanes (Forever)", level = "13-18", kind = "Dungeon" } },
     [1420] = {
-        { x = 0.61, y = 0.59, name = "Ruins of Lordaeron (Forever)", level = "15-20", kind = "Dungeon" },
-        { x = 0.85, y = 0.32, name = "Scarlet Monastery", level = "28-42", kind = "Dungeon" },
+        { x = 0.634, y = 0.674, name = "Ruins of Lordaeron (Forever)", level = "15-20", kind = "Dungeon" },
+        { x = 0.848, y = 0.3037, name = "Scarlet Monastery: Graveyard", level = "26-36", kind = "Dungeon" },
+        { x = 0.8535, y = 0.3239, name = "Scarlet Monastery: Library", level = "29-39", kind = "Dungeon" },
+        { x = 0.826, y = 0.338, name = "Scarlet Monastery: Armory and Cathedral", level = "32-45", kind = "Dungeon" },
     },
-    [1437] = { { x = 0.38, y = 0.48, name = "Excavation Site (Forever)", level = "24-29", kind = "Dungeon" } },
+    [1437] = { { x = 0.477, y = 0.562, name = "Excavation Site (Forever)", level = "24-29", kind = "Dungeon" } },
     [1416] = { { x = 0.085, y = 0.593, name = "City of Dalaran (Forever)", level = "28-33", kind = "Dungeon" } },
     [1434] = {
         { x = 0.214, y = 0.279, name = "The Drowned City (Forever)", level = "35-40", kind = "Dungeon" },
@@ -35,12 +37,30 @@ local DUNGEON_PINS = {
         { x = 0.386, y = 0.332, name = "Blackmaw Hold (Forever)", level = "55-60", kind = "Dungeon" },
     },
     [1449] = { { x = 0.481, y = 0.061, name = "Shaper's Terrace (Forever)", level = "58-60", kind = "Dungeon" } },
-    [1436] = { { x = 0.42, y = 0.72, name = "The Deadmines", level = "17-24", kind = "Dungeon" } },
-    [1413] = { { x = 0.46, y = 0.36, name = "Wailing Caverns", level = "17-24", kind = "Dungeon" } },
-    [1421] = { { x = 0.44, y = 0.67, name = "Shadowfang Keep", level = "22-30", kind = "Dungeon" } },
-    [1432] = { { x = 0.24, y = 0.38, name = "Gnomeregan", level = "29-38", kind = "Dungeon" } },
-    [1446] = { { x = 0.38, y = 0.20, name = "Zul'Farrak", level = "44-54", kind = "Dungeon" } },
+    [1436] = { { x = 0.425, y = 0.717, name = "The Deadmines", level = "17-24", kind = "Dungeon" } },
+    [1413] = {
+        { x = 0.460, y = 0.364, name = "Wailing Caverns", level = "17-24", kind = "Dungeon" },
+        { x = 0.429, y = 0.902, name = "Razorfen Kraul", level = "29-38", kind = "Dungeon" },
+        { x = 0.500, y = 0.920, name = "Razorfen Downs", level = "37-46", kind = "Dungeon" },
+    },
+    [1421] = { { x = 0.448, y = 0.678, name = "Shadowfang Keep", level = "22-30", kind = "Dungeon" } },
+    [1426] = { { x = 0.243, y = 0.398, name = "Gnomeregan", level = "29-38", kind = "Dungeon" } },
+    [1446] = { { x = 0.387, y = 0.200, name = "Zul'Farrak", level = "44-54", kind = "Dungeon" } },
     [1428] = { { x = 0.29, y = 0.35, name = "Blackrock Depths", level = "52-60", kind = "Dungeon" } },
+    [1427] = { { x = 0.348, y = 0.840, name = "Blackrock Depths and Blackrock Spire", level = "52-60", kind = "Dungeon" } },
+    [1418] = { { x = 0.443, y = 0.120, name = "Uldaman", level = "41-51", kind = "Dungeon" } },
+    [1422] = { { x = 0.697, y = 0.732, name = "Scholomance", level = "58-60", kind = "Dungeon" } },
+    [1423] = {
+        { x = 0.277, y = 0.104, name = "Stratholme: Living", level = "58-60", kind = "Dungeon" },
+        { x = 0.416, y = 0.171, name = "Stratholme: Undead", level = "58-60", kind = "Dungeon" },
+    },
+    [1435] = { { x = 0.695, y = 0.535, name = "Sunken Temple", level = "50-60", kind = "Dungeon" } },
+    [1440] = { { x = 0.145, y = 0.142, name = "Blackfathom Deeps", level = "24-32", kind = "Dungeon" } },
+    [1443] = { { x = 0.291, y = 0.625, name = "Maraudon", level = "46-55", kind = "Dungeon" } },
+    [1444] = { { x = 0.590, y = 0.450, name = "Dire Maul", level = "55-60", kind = "Dungeon" } },
+    [1453] = { { x = 0.524, y = 0.700, name = "The Stockade", level = "24-32", kind = "Dungeon" } },
+    [1454] = { { x = 0.526, y = 0.490, name = "Ragefire Chasm", level = "13-18", kind = "Dungeon" } },
+    [2548] = { { x = 0.375, y = 0.373, name = "Krol'dok Stronghold (Forever)", kind = "Dungeon" } },
     [1452] = { { x = 0.51, y = 0.47, name = "Barrow Deeps (Forever)", size = "10-player", kind = "Raid" } },
 }
 
@@ -393,8 +413,9 @@ function WorldMap:Refresh()
                         x = d.x,
                         y = d.y,
                         name = d.name,
-                        subtext = d.size and string.format("%s | %s", d.kind, d.size)
-                            or string.format("%s | Level %s", d.kind, d.level),
+                        subtext = (d.size and string.format("%s | %s", d.kind, d.size))
+                            or (d.level and string.format("%s | Level %s", d.kind, d.level))
+                            or d.kind,
                         icon = d.kind == "Raid" and "Interface\\MINIMAP\\Raid" or "Interface\\MINIMAP\\Dungeon",
                         size = INSTANCE_PIN_SIZE,
                     })
