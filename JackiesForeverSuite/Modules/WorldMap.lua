@@ -60,7 +60,7 @@ local DUNGEON_PINS = {
     [1444] = { { x = 0.590, y = 0.450, name = "Dire Maul", level = "55-60", kind = "Dungeon" } },
     [1453] = { { x = 0.524, y = 0.700, name = "The Stockade", level = "24-32", kind = "Dungeon" } },
     [1454] = { { x = 0.526, y = 0.490, name = "Ragefire Chasm", level = "13-18", kind = "Dungeon" } },
-    [2548] = { { x = 0.375, y = 0.373, name = "Krol'dok Stronghold (Forever)", kind = "Dungeon" } },
+    [2548] = { { x = 0.375, y = 0.373, name = "Krol'dok Stronghold (Forever)", level = "40-47", kind = "Dungeon" } },
     [1452] = { { x = 0.51, y = 0.47, name = "Barrow Deeps (Forever)", size = "10-player", kind = "Raid" } },
 }
 

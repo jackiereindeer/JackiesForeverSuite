@@ -4,7 +4,7 @@ Updated 2026-12-13, end of session 15. Read this fully before touching anything.
 
 Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), released v0.3.2, then darkened the bag windows (5j) and released **v0.3.3**. Everything is committed, pushed to GitHub and released with a zip for CurseForge (section 6).
 
-**Test status [user, session 15]: the user confirmed everything in the whole addon works in game, including all of sessions 13 to 15, except the full dungeon entrance pin list (5f, added late in session 15, not yet checked in game). The other pending test is Seal Twister (5b), once the user's Paladin reaches level 40 (coming soon).**
+**Test status [user, session 16]: the user confirmed everything in the whole addon works in game, including all of sessions 13 to 15 and the full dungeon entrance pin list (5f). The only pending test is Seal Twister (5b), once the user's Paladin reaches level 40 (coming soon).**
 
 `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini: never commit it. Several chats sometimes work in this folder at once, so run `git status` first and ask before committing anything you did not write.
 
@@ -163,7 +163,7 @@ File: `Modules/WorldMap.lua`, plus `Core/MapOverlayData.lua` and `tools/gen-map-
 - **Instances:** API entrances (`GetDungeonEntrancesForMap`) plus the static `DUNGEON_PINS` table for levels and raids. Forever raids: Barrow Deeps 10p, Hyjal Summit 20p, Onyxia's Lair 40p. Mount Hyjal pins are matched by map name once (`ResolveNamedMaps`) because its map ID is unconfirmed.
 - **Reveal:** the full overlay list per zone comes from the generated `ns.mapOverlays[uiMapArtID]` (build 1.60.1.70338, 84 map arts, 1,080 overlays, from wago.tools CSVs), drawn at `PIN_FRAME_LEVEL_MAP_EXPLORATION` (fallback 1900), tinted when Tint Unexplored is on. After a client update: download the CSVs (WorldMapOverlay, WorldMapOverlayTile, UiMapArtStyleLayer, UiMapArt) and run `node tools/gen-map-overlays.js <folder> <build>`.
 - **Events:** `TAXIMAP_OPENED`, `TAXI_NODE_STATUS_CHANGED`, `MAP_EXPLORATION_UPDATED` (through pcall), folded by `QueueRefresh` (0.1 s), plus map `OnShow` and `OnMapChanged` hooks.
-- **Dungeon coordinates (session 15):** every entrance in `ForeverDungeonJournal`'s `Data/DungeonEntrances.lua` (35) is in `DUNGEON_PINS`, positions only (map, x, y; the user confirmed they are correct and decided no credit is needed since they are in-game facts). Names are Blizzard's standard names, levels are classic ranges [old guess for Forever]. Gnomeregan moved to Dun Morogh (1426). Shared entrances are one pin (Dire Maul; Blackrock Depths and Spire on Searing Gorge 1427; SM Armory and Cathedral). Krol'dok Stronghold (2548) has no level; a pin without `level` shows just its kind. Not seen in game yet: possible doubles if the API entrance name differs from ours.
+- **Dungeon coordinates (session 15):** every entrance in `ForeverDungeonJournal`'s `Data/DungeonEntrances.lua` (35) is in `DUNGEON_PINS`, positions only (map, x, y; the user confirmed they are correct and decided no credit is needed since they are in-game facts). Names are Blizzard's standard names, levels are classic ranges [old guess for Forever]. Gnomeregan moved to Dun Morogh (1426). Shared entrances are one pin (Dire Maul; Blackrock Depths and Spire on Searing Gorge 1427; SM Armory and Cathedral). Krol'dok Stronghold (2548) is level 40-47 [user, session 16]; a pin without `level` shows just its kind. **Confirmed working in game [user, session 16].**
 
 ### 5g. Spells I Can Learn (session 9, restyled in session 13) [code, user confirmed in game]
 Files: `Modules/TrainingTab.lua`, `Core/TrainingData.lua` (generated trainer data from the WhatsTraining addon by Sveng, MIT, credited in `THIRD_PARTY.txt`; **keep that file shipping**). Always on, no setting. Waits for `Blizzard_PlayerSpells`.
@@ -330,10 +330,10 @@ Observed:
 
 ## 10. Next steps
 
-**In-game tests pending [session 15]: Seal Twister and the new dungeon entrance pins.** Everything else was confirmed working in game. Do not re-check the old session 11 or 13 lists.
+**In-game test pending [session 16]: Seal Twister only.** Everything else, including the dungeon entrance pins, was confirmed working in game. Do not re-check the old session 11 or 13 lists.
 
 1. **Seal Twister (pending test):** the user's Paladin reaches level 40 soon. With the talent learned and an Echo up, run `/jfsseal`, read the real aura name and fix `ECHO_NAMES` in `Modules/SealTwister.lua` if it differs (5b). Then check the icons, glow and `requireTalent` gating.
 2. **CurseForge:** live since session 15. New versions: build the zip, then the user uploads it by hand. If an upload fails, ask for the exact error.
-3. **Dungeon entrance pins (5f):** check a few zones in game (The Barrens, Searing Gorge, Dun Morogh, Tirisfal Glades, Stormwind). Look for doubled pins (the game API entrance name differs from ours) and wrong level ranges (ours are classic ranges; Forever may differ). Krol'dok Stronghold has no level until the user gives one.
+3. **Dungeon entrance pins (5f):** confirmed in session 16, including Krol'dok Stronghold's new level 40-47 [user]. Not released yet: v0.3.3 on GitHub and CurseForge still has no Krol'dok level.
 4. **World Map:** confirm the Mount Hyjal map ID with `/run print(C_Map.GetBestMapForUnit("player"))` in Hyjal.
 5. Open questions the user has not answered: delete `NOTES.md`; keep or remove the Window Mover Shift+right-click reset; whether "JackieReindeer" is the right license name; whether `/jfs fishing` and Quick Keybind should also wait for combat to end instead of refusing.
