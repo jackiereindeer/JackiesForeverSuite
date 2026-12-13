@@ -66,18 +66,30 @@ local function GetCompletedQuestXP()
     return total
 end
 
+-- The bar refreshes every second. Walking the whole currency and reputation
+-- lists each time is wasted work, so the results are kept until the game says
+-- they changed (CURRENCY_DISPLAY_UPDATE, UPDATE_FACTION).
+local currencyCache = {}
+local factionCache, factionCacheValid = nil, false
+
 local function FindCurrencyByName(target)
+    local cached = currencyCache[target]
+    if cached ~= nil then return cached or nil end
     if not C_CurrencyInfo or not C_CurrencyInfo.GetCurrencyListSize then return nil end
+    local found = false
+    local lowerTarget = string.lower(target)
     for i = 1, C_CurrencyInfo.GetCurrencyListSize() do
         local info = C_CurrencyInfo.GetCurrencyListInfo(i)
-        if info and not info.isHeader and info.name and string.find(string.lower(info.name), string.lower(target), 1, true) then
-            return info
+        if info and not info.isHeader and info.name and string.find(string.lower(info.name), lowerTarget, 1, true) then
+            found = info
+            break
         end
     end
-    return nil
+    currencyCache[target] = found   -- false = looked, not found
+    return found or nil
 end
 
-local function GetSelectedFactionData()
+local function ReadSelectedFactionData()
     local db = ns:GetDB().tracker
     if not C_Reputation or not C_Reputation.GetNumFactions then return nil end
     local num = C_Reputation.GetNumFactions()
@@ -95,6 +107,14 @@ local function GetSelectedFactionData()
         db.selectedFaction = firstValid.name
     end
     return firstValid
+end
+
+local function GetSelectedFactionData()
+    if not factionCacheValid then
+        factionCache = ReadSelectedFactionData()
+        factionCacheValid = true
+    end
+    return factionCache
 end
 
 function TrackerBar:CycleFaction()
@@ -116,6 +136,7 @@ function TrackerBar:CycleFaction()
         end
     end
     db.selectedFaction = list[idx]
+    factionCacheValid = false
     ns:Print("Tracking Reputation: " .. db.selectedFaction)
     self:Refresh()
 end
@@ -434,6 +455,9 @@ function TrackerBar:OnEnable()
         self.askedTimePlayed = true
         RequestTimePlayed()
     end
+    -- Lists may have been empty before the loading screen; read them fresh.
+    wipe(currencyCache)
+    factionCacheValid = false
     lastXP = UnitXP("player") or 0
     local rep = GetSelectedFactionData()
     lastRep = rep and rep.currentStanding or 0
@@ -480,6 +504,7 @@ ns:RegisterEvent("PLAYER_XP_UPDATE", function()
 end)
 
 ns:RegisterEvent("UPDATE_FACTION", function()
+    factionCacheValid = false
     local data = GetSelectedFactionData()
     if data and data.currentStanding then
         if lastRep and data.currentStanding > lastRep then
@@ -491,6 +516,7 @@ ns:RegisterEvent("UPDATE_FACTION", function()
 end)
 
 ns:RegisterEvent("CURRENCY_DISPLAY_UPDATE", function()
+    wipe(currencyCache)
     local h = FindCurrencyByName("Honor")
     if h and h.quantity then
         if lastHonor and h.quantity > lastHonor then

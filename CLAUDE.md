@@ -3,8 +3,8 @@
 ## Trigger phrase: "educate and confirm"
 When the user says "educate and confirm" (or close to it), do this before anything else:
 1. Read `HANDOFF.md` fully, then `JackiesForeverSuite/CLAUDE.md`.
-2. Follow the working-style preferences in handoff section 11.
-3. Do not re-debate the decisions in handoff section 8.
+2. Follow the working-style preferences in handoff section 9.
+3. Do not re-debate the decisions in handoff section 7.
 4. Reply in a few lines: what is untested, and what you will check first.
 5. Wait for the user's go-ahead before changing anything.
 

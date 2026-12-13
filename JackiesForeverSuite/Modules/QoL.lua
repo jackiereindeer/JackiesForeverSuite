@@ -70,43 +70,82 @@ function QoL:ApplyLootSparkle()
     end
 end
 
+-- Same idea for the camera and screen effect settings. While an option is on,
+-- its game setting is held at our value. The value it had before is saved once
+-- (db.cvarBackup) and put back when the option is turned off, but only if the
+-- setting still holds the value we set (db.cvarSet), so a change you made in
+-- Blizzard's own options is never overwritten.
+local function SameValue(a, b)
+    local na, nb = tonumber(a), tonumber(b)
+    if na and nb then return math.abs(na - nb) < 0.0001 end
+    return tostring(a) == tostring(b)
+end
+
+local function ManageCVar(db, name, want)
+    local current = ReadCVar(name)
+    if current == nil then return end          -- this client has no such setting
+    db.cvarBackup = db.cvarBackup or {}
+    db.cvarSet = db.cvarSet or {}
+
+    if want ~= nil then
+        want = tostring(want)
+        if db.cvarBackup[name] == nil then
+            if SameValue(current, want) then
+                -- Already at our value (most likely set by an older version of
+                -- this addon): turning the option off goes back to the game default.
+                local getDefault = (C_CVar and C_CVar.GetCVarDefault) or GetCVarDefault
+                local ok, default = pcall(getDefault or function() end, name)
+                db.cvarBackup[name] = (ok and default) or current
+            else
+                db.cvarBackup[name] = current
+            end
+        end
+        if not SameValue(current, want) then WriteCVar(name, want) end
+        db.cvarSet[name] = want
+    elseif db.cvarBackup[name] ~= nil then
+        if db.cvarSet[name] == nil or SameValue(current, db.cvarSet[name]) then
+            WriteCVar(name, db.cvarBackup[name])
+        end
+        db.cvarBackup[name] = nil
+        db.cvarSet[name] = nil
+    end
+end
+
 function QoL:ApplyCVars()
     local db = ns:GetDB().qol
     if not db then return end
 
     self:ApplyLootSparkle()
 
-    if not db.enabled then return end
+    -- Changes wait for PLAYER_REGEN_ENABLED, which calls this again.
+    if ns:IsCombatLocked() then return end
 
-    if db.maxCameraZoom then
-        SetCVar("cameraDistanceMaxZoomFactor", db.cameraZoomFactor or 2.6)
-    end
-    if db.disableScreenEffects then
-        SetCVar("ffxGlow", 0)
-        SetCVar("ffxDeath", 0)
-        SetCVar("ffxNether", 0)
-    else
-        SetCVar("ffxGlow", 1)
-    end
-    if db.disableDrunkHaze then
-        SetCVar("ffxDrunk", 0)
-    else
-        SetCVar("ffxDrunk", 1)
-    end
+    local on = db.enabled
+    ManageCVar(db, "cameraDistanceMaxZoomFactor", (on and db.maxCameraZoom) and (db.cameraZoomFactor or 2.6) or nil)
+    local noEffects = on and db.disableScreenEffects
+    ManageCVar(db, "ffxGlow", noEffects and 0 or nil)
+    ManageCVar(db, "ffxDeath", noEffects and 0 or nil)
+    ManageCVar(db, "ffxNether", noEffects and 0 or nil)
+    ManageCVar(db, "ffxDrunk", (on and db.disableDrunkHaze) and 0 or nil)
 end
 
 function QoL:OnEnable()
     self:ApplyCVars()
 end
 
--- Re-apply sparkles after combat and when graphics settings change.
+-- Re-apply sparkles when graphics settings change.
 local function ReapplySparkles()
     if ns.modules and ns.modules.QoL then
         ns.modules.QoL:ApplyLootSparkle()
     end
 end
 
-ns:RegisterEvent("PLAYER_REGEN_ENABLED", ReapplySparkles)
+-- Anything skipped during combat is applied once it ends.
+ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+    if ns.modules and ns.modules.QoL then
+        ns.modules.QoL:ApplyCVars()
+    end
+end)
 ns:RegisterEvent("DISPLAY_SIZE_CHANGED", ReapplySparkles)
 ns:RegisterEvent("UI_SCALE_CHANGED", ReapplySparkles)
 ns:RegisterEvent("CVAR_UPDATE", function(_, name)

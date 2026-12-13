@@ -113,8 +113,4 @@ ns.defaults = {
             trinket2 = false,   -- /use slot 14
         },
     },
-    future = {
-        swingTimerPlaceholder = false,
-        sealTwistPlaceholder = false,
-    },
 }

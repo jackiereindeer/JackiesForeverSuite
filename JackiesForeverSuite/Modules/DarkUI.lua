@@ -110,11 +110,59 @@ local function DarkenFrame(frame)
             end
         end
     end
-    if frame.NineSlice then
-        for _, region in ipairs({ frame.NineSlice:GetRegions() }) do
-            if region.SetVertexColor then
-                region:SetVertexColor(r, g, b, 1)
+    -- Most panels draw their frame as a NineSlice child; the escape menu uses a
+    -- child called Border instead (GameMenuFrame.Border.Bg, .TopEdge, ...).
+    for _, key in ipairs({ "NineSlice", "Border" }) do
+        local part = frame[key]
+        if type(part) == "table" and part.GetRegions then
+            for _, region in ipairs({ part:GetRegions() }) do
+                if region.SetVertexColor then
+                    region:SetVertexColor(r, g, b, 1)
+                end
             end
+        end
+    end
+end
+
+-- Panels that were not darkening (found with /fstack): friends list, shop,
+-- escape menu and the options window. Each entry lists the frame and the extra
+-- background textures that are not part of its NineSlice or Border.
+local PANELS = {
+    { frame = "SocialUIFrame", textures = {
+        "SocialUIFrameBg", "SocialUIFrame.BattleNetBar.Background" } },
+    { frame = "CatalogShopFrame", textures = {
+        "CatalogShopFrameBg", "CatalogShopFrame.HeaderFrame.Background",
+        "CatalogShopFrame.BackgroundContainer.Background_1",
+        "CatalogShopFrame.BackgroundContainer.Background_2" } },
+    { frame = "GameMenuFrame", textures = {} },
+    { frame = "SettingsPanel", textures = { "SettingsPanel.Bg" } },
+}
+
+local function DarkenPanel(panel)
+    local frame = ResolvePath(panel.frame)
+    if not frame then return end
+    DarkenFrame(frame)
+    local r, g, b = GetDarkColor()
+    for _, path in ipairs(panel.textures) do
+        local tex = ResolvePath(path)
+        if tex and tex.SetVertexColor then
+            tex:SetVertexColor(r, g, b, 1)
+        end
+    end
+end
+
+-- Blizzard can lay a panel out again when it opens, so each one is darkened
+-- again on show (hooked once). The hook only runs the same recolor.
+local panelHooked = {}
+local function ApplyPanels()
+    for _, panel in ipairs(PANELS) do
+        DarkenPanel(panel)
+        local frame = ResolvePath(panel.frame)
+        if frame and frame.HookScript and not panelHooked[panel.frame] then
+            panelHooked[panel.frame] = true
+            frame:HookScript("OnShow", function()
+                if ns:GetDB().darkUI then DarkenPanel(panel) end
+            end)
         end
     end
 end
@@ -663,9 +711,6 @@ local function ApplyTint(tex, on, r, g, b, nr, ng, nb)
     end
 end
 
--- The chat window background itself is left to Blizzard's own chat color and
--- opacity settings (right-click a chat tab), so it is not touched here.
-
 -- Typing box under each chat window (ChatFrame1EditBoxMid etc.). Mid and FocusMid
 -- were seen in /fstack; Left/Right are the matching end pieces, skipped if missing.
 local CHAT_EDITBOX_SUFFIXES = {
@@ -1131,6 +1176,7 @@ function DarkUI:ApplyAll()
         end
     end
 
+    ApplyPanels()
     self:ApplyNamedTextures()
     self:ApplyMicroButtons()
     self:ApplyMicroScale()

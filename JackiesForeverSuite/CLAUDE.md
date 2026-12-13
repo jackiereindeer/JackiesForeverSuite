@@ -1,26 +1,25 @@
-# JackiesForeverSuite - project rules
+# JackiesForeverSuite - addon rules
+
+The full project state lives in `HANDOFF.md` at the repo root. Repo-wide rules (deploy, commits, the Lua checker) are in the repo root `CLAUDE.md`.
 
 ## What this is
-A modular WoW addon for the "WoW: Forever" client (Interface 16001, per JackiesForeverSuite.toc). Lua only.
-Modules: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders. FutureHooks is a placeholder for later work.
+A modular WoW addon for the "WoW: Forever" client (Interface 16001, see `JackiesForeverSuite.toc`). Lua 5.1, no libraries.
+Modules (one file each in `Modules/`): QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, BetterFishing, TrainingTab, CastBar.
 
 ## Layout
-- Core/Init.lua: event system (ns:RegisterEvent), module registry (ns:RegisterModule), DB access (ns:GetDB), combat check, print helper.
-- Core/Config.lua: defaults (ns.defaults) and settings.
-- Core/UI.lua: shared UI helpers.
-- Modules/*.lua: one file per feature. Each module registers itself with ns:RegisterModule and may define OnInit / OnEnable.
-- Saved variables: JackiesForeverSuiteDB (session data lives in _session).
+- `Core/Init.lua`: event bus (`ns:RegisterEvent`, errors contained), module registry (`ns:RegisterModule`, `OnInit` once, `OnEnable` after every loading screen), `ns:GetDB`, `ns:IsCombatLocked`, `ns:SafeValue`, `ns:Print`.
+- `Core/Config.lua`: defaults (`ns.defaults`).
+- `Core/BuffCatalog.lua`, `Core/TrainingData.lua`, `Core/MapOverlayData.lua`: data tables (the last two are generated, do not edit by hand).
+- `Core/UI.lua`: settings window (`/jfs`), fishing window (`/jfs fishing`), shared UI helpers.
+- Saved variables: `JackiesForeverSuiteDB`.
 
 ## Rules for every change
-1. Do not invent WoW API functions, events, or frame methods. If you are not sure a function exists in this client, say so and stop.
-2. Change only what the task requires. Do not refactor unrelated code.
-3. Return only the changed functions, not whole files, unless asked.
-4. Give a 2-3 sentence explanation per change.
-5. Respect combat lockdown: no protected frame changes while ns:IsCombatLocked() is true.
-6. Use ns:SafeValue for values that may be secret/restricted.
-7. If you spot a bug outside the task, mention it in one line. Do not fix it unasked.
-8. Never use emojis in code or comments.
+1. Do not invent WoW API functions, events, or frame names. If unsure a function exists in this client, say so; check Blizzard's source or ask for a `/run print(...)` readout.
+2. Change only what the task requires.
+3. Respect combat lockdown: no protected frame or binding changes while `ns:IsCombatLocked()` is true.
+4. Use `ns:SafeValue` for values that may be secret.
+5. No `OnUpdate` loops where an event will do.
+6. No emojis in code or comments.
 
 ## Testing
-- After any change: /reload, then check BugSack for Lua errors. Report the exact error text if there is one.
-- Test in game before starting the next task.
+After a change: deploy, `/reload` (a full game restart for new files), then check BugSack for errors and report the exact text.

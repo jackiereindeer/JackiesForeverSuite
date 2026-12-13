@@ -3,7 +3,7 @@ local addonName, ns = ...
 local mainFrame
 local navButtons = {}
 local panels = {}
-local pageTitle, pageDesc
+local pageTitle
 
 ----------------------------------------------------------------------
 -- Look and feel. Every size, color and font the window uses is here,
@@ -15,7 +15,7 @@ local CONTENT_X = SIDEBAR_W + 28            -- left edge of page content
 local PAGE_W = WINDOW_W - CONTENT_X - 28    -- usable page width (624)
 local COL2 = 320                            -- x of the right-hand column on a page
 
--- Warm dark palette: cocoa page, deeper wine sidebar, coral accent, cream text.
+-- Warm dark palette: chocolate page, milk-chocolate sidebar, coral accent, cream text.
 local C = {
     bg      = { 0.135, 0.098, 0.078, 1 },   -- dark chocolate page
     sidebar = { 0.215, 0.140, 0.105, 1 },   -- milk-chocolate brown
@@ -69,6 +69,7 @@ local PAGES = {
     { nav = "Macros" },
     { nav = "Swing Timer" },
     { nav = "DoT Calculator" },
+    { nav = "Fishing" },
 }
 
 ----------------------------------------------------------------------
@@ -738,7 +739,7 @@ end
 
 ----------------------------------------------------------------------
 -- Cooldown Combo Macro Creator: a separate small window opened from the
--- Macros page. Off-GCD spells, gear and a potion fire first, the main spell last.
+-- Macros page. Off-GCD spells, gear and items fire first, the main spell last.
 ----------------------------------------------------------------------
 local comboFrame
 local MAX_COMBO_ROWS = 4
@@ -809,7 +810,8 @@ local function BuildComboWindow(db)
     local function GetSpells() return spells end
     local function GetItems() return Module():GetBagItems() end
 
-    -- A list of dropdown rows that grows with "Add" and shrinks with the trash can.
+    -- A list of dropdown rows: a spare empty row appears when the last one is
+    -- filled (EnsureSpareRow), and the trash can removes a row.
     local function NewList(getList, placeholder)
         return { rows = {}, count = 0, getList = getList, placeholder = placeholder }
     end
@@ -991,7 +993,6 @@ local function SelectTab(index)
         b:SetSelected(i == index)
     end
     pageTitle:SetText(PAGES[index].nav)
-    pageDesc:SetText(PAGES[index].desc or "")
 end
 
 local function CreateNavButton(parent, index, label)
@@ -1107,7 +1108,6 @@ local function BuildSettingsWindow()
 
     -- Page header
     pageTitle = Text(mainFrame, "JFS_FontTitle", CONTENT_X, -26)
-    pageDesc = Text(mainFrame, "JFS_FontSmall", CONTENT_X, -54)
     -- Candy-cane stripe under the page title: red and cream blocks in a row.
     local STRIPE_W, STRIPE_H = 8, 3
     local stripeCount = math.floor(PAGE_W / STRIPE_W)
@@ -1309,15 +1309,10 @@ local function BuildSettingsWindow()
         local hexBox = CreateInput(p, 154, -52, 90)
         hexBox:SetMaxLetters(7)
 
-        local function ColorToHex(c)
-            return string.format("#%02X%02X%02X",
-                math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5))
-        end
-
         local function RefreshBarColor()
             local c = db.darkUI.color
             swatch:SetColorTexture(c.r, c.g, c.b, 1)
-            hexBox:SetText(ColorToHex(c))
+            hexBox:SetText(HexOf(c))
         end
 
         -- Dragging the color wheel fires this dozens of times a second, and each
@@ -1829,6 +1824,16 @@ local function BuildSettingsWindow()
             function(r, g, b) db.dotCalculator.color = { r = r, g = g, b = b }; Apply() end)
     end
 
+    -- Page 9: Fishing. One button in the middle that does what /jfs fishing does.
+    do
+        local p = panels[9]
+        local open = CreateButton(p, "Open Fishing Window", 0, 0, 240, 40, function()
+            ns:ToggleFishingMenu()
+        end, true)
+        open:ClearAllPoints()
+        open:SetPoint("CENTER", p, "CENTER", 0, 0)
+    end
+
     SelectTab(1)
     return mainFrame
 end
@@ -1907,7 +1912,6 @@ local function BuildFishingWindow()
         end
         local active = Module():IsActive()
         startBtn:SetText(active and "Stop" or "Start")
-        clearBtn:SetEnabled(true)
         RestyleButton(startBtn, false)
         RestyleButton(clearBtn, false)
     end

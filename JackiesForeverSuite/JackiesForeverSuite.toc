@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: JackiesForeverSuite
-## Notes: Modular QoL, Map, Tracker, Dark UI, Window Mover, and Buff Reminder suite for WoW: Forever.
+## Notes: Modular UI suite for WoW: Forever: QoL, world map, tracker bar, Dark UI, buff reminders, macros, swing timer, cast bar, DoT calculator, fishing and a trainer tab.
 ## Author: Jackie
-## Version: 1.0.0
+## Version: 0.2.0
 ## SavedVariables: JackiesForeverSuiteDB
 
 Core\Init.lua
@@ -24,4 +24,3 @@ Modules\DotCalculator.lua
 Modules\BetterFishing.lua
 Modules\TrainingTab.lua
 Modules\CastBar.lua
-Modules\FutureHooks.lua

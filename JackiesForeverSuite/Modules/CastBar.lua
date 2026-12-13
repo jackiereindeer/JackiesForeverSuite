@@ -389,7 +389,6 @@ local function StartCast(isChannel)
 
     if isTradeSkill then
         local remaining = GetRemainingRecasts()
-        local now = GetTime()
         local sameQueue = (queue.spell == name) and (waitingSince or (now - queue.lastStop) <= QUEUE_GAP)
         if not sameQueue or remaining + 1 > queue.total then
             queue.total = remaining + 1

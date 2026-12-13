@@ -132,10 +132,12 @@ local function PinLevel()
     return (type(level) == "number" and level > 0) and level or PIN_LEVEL_FALLBACK
 end
 
+local pinLevel = PIN_LEVEL_FALLBACK   -- worked out once per Refresh
+
 local function PlacePin(canvas, info)
     local pin = AcquirePin(canvas)
     pin.info = info
-    pin:SetFrameLevel(PinLevel())
+    pin:SetFrameLevel(pinLevel)
     pin:SetSize(info.size or 16, info.size or 16)
     pin.tex:SetTexture(info.icon)
     -- Unknown flight paths are dimmed and gray; everything else is full color.
@@ -313,6 +315,8 @@ function WorldMap:Refresh()
     if db.revealMap then
         self:ApplyReveal(canvas, mapID, db.tintUnexplored)
     end
+
+    pinLevel = PinLevel()
 
     local playerFaction = UnitFactionGroup("player")
 

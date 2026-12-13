@@ -125,7 +125,6 @@ local function CastText(pick)
     end
     return pick.name
 end
-MacroMaker.CastText = function(_, pick) return CastText(pick) end
 
 ----------------------------------------------------------------------
 -- Targets and global cooldown

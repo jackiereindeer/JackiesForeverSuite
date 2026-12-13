@@ -96,6 +96,7 @@ ns:RegisterEvent("ADDON_LOADED", function(_, loadedAddon)
     end
 
     MergeDefaults(JackiesForeverSuiteDB, ns.defaults)
+    JackiesForeverSuiteDB.future = nil   -- old placeholder settings, no longer used
 
     if type(JackiesForeverSuiteDB._session) ~= "table" then
         JackiesForeverSuiteDB._session = {}

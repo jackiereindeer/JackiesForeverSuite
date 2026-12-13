@@ -339,6 +339,9 @@ end
 -- Events
 ----------------------------------------------------------------------
 local function OnUnitEvent(_, unit)
+    -- Health and aura events fire constantly; with the module off there is nothing to draw.
+    local db = ns:GetDB() and DB()
+    if not (db and db.enabled) then return end
     if unit == "target" or plates[unit] then
         QueueUnit(unit)
     end

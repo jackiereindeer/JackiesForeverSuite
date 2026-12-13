@@ -210,8 +210,13 @@ local function QueueRefresh()
     end)
 end
 
+-- Only Paladins can ever see the row, so other classes skip the aura work
+-- (the /jfsseal test still works for them through Refresh).
+local isPaladin
 ns:RegisterEvent("UNIT_AURA", function(_, unit)
-    if unit == "player" then QueueRefresh() end
+    if unit ~= "player" then return end
+    if isPaladin == nil then isPaladin = select(2, UnitClass("player")) == "PALADIN" end
+    if isPaladin or testCount > 0 then QueueRefresh() end
 end)
 ns:RegisterEvent("SPELLS_CHANGED", QueueRefresh)
 -- These may not exist in every client; a bad event name must not stop the load.
