@@ -1,6 +1,6 @@
 # JackiesForeverSuite - Handoff Document
 
-Updated 2026-12-12, end of session 8 (sessions 2 to 8 all happened on 2026-12-12). Session 8 added the Quest Items Sparkle option (section 5d) and the DoT Calculator (section 5e). Read this fully before touching anything. Session 6 added the Seal Twister module (section 5b, committed). Session 7 rebuilt the Macros page and added the Cooldown Combo window (section 5c). Session 7 is committed locally, not pushed. `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini, never commit it.
+Updated 2026-12-12, end of session 9 (sessions 2 to 9 all happened on 2026-12-12). Read this fully before touching anything. Session 9 added the World Map flight path pins (section 5f) and the Spells I Can Learn spellbook tab (section 5g). Sessions up to 9 are committed locally and not pushed. `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini, never commit it. **Another chat session may have left uncommitted work in the tree** (a `BetterFishing` module, settings page and World Map pin changes were present at the end of session 9). It is not described here. Run `git status` first and ask the user before committing anything you did not write.
 
 ## 0. How to trust this document
 
@@ -26,9 +26,10 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 - Session 5: see section 3.
 - Session 6: the Seal Twister Echo icon row, written from a spec the user planned with a Gemini agent. See section 5b.
 - Session 7: Macros page rebuilt (8 macro types, rank flyout, Highest Rank button) and a Cooldown Combo pop-out window, from two Gemini-written specs. See section 5c.
-- Session 8 (this one): Quest Items Sparkle option on the QoL page (section 5d) and the DoT Calculator module (section 5e), both from Gemini-written specs.
+- Session 8: Quest Items Sparkle option on the QoL page (section 5d) and the DoT Calculator module (section 5e), both from Gemini-written specs.
+- Session 9 (this one): World Map known/unknown flight paths (section 5f) and the Spells I Can Learn spellbook tab (section 5g). The tab was written, tested by the user in game, then restyled twice from their screenshots.
 
-Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, CastBar, FutureHooks (placeholder). The settings window opens with `/jfs` (advertised) or `/reindeer` (still works, deliberately no longer mentioned anywhere, see section 5). It refuses to open in combat but can always be closed.
+Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, TrainingTab, CastBar, FutureHooks (placeholder). The settings window opens with `/jfs` (advertised) or `/reindeer` (still works, deliberately no longer mentioned anywhere, see section 5). It refuses to open in combat but can always be closed.
 
 The client is a modern retail-style engine (`NineSlice`, `MainActionBar`, `C_Spell`, `C_UnitAuras`) with Classic-era content [old]. `PlayerFrame` etc. use modern frame names with older spells.
 
@@ -53,13 +54,10 @@ $src='C:\Users\braej\Documents\JackiesForeverSuiteRepo\JackiesForeverSuite'; $ds
 ```
 Robocopy exit code 1 means "files copied", not an error. The user then runs `/reload`. **New files (fonts, textures such as `Media/Round.tga`, new `.lua` files in the `.toc`) are only noticed after a full game restart.** If the settings window has square corners or missing text, check that first.
 
-### Git state [code, `git log` in session 5]
-- `5b2f8cb` end of session 4 handoff
-- `e8c2ef1` MIT license + tracker bottom text move (committed on request)
-- `e22b35b` settings window restyle + review fixes
-- the session 5 chat background change, tools, logo and this handoff are committed after `e22b35b` (run `git log -5`)
+### Git state [code]
+Run `git log --oneline -8` for the real list; this handoff does not repeat hashes. Each session ends with a local commit when the user asks. Nothing has been pushed since the session 5 push, so `origin/main` is behind. Check `git status` at the start of every session, because a parallel chat can leave files that are not yours.
 
-The user told me to commit and push at the end of session 5 and that is done. **Standing rule: commit and push only when the user says so.** "Commit" means a local commit; "push" means GitHub.
+**Standing rule: commit and push only when the user says so.** "Commit" means a local commit; "push" means GitHub.
 
 PowerShell gotcha [old]: `git commit -F - @'...'@` does not work. Write the message to a file in the scratchpad and use `git commit -F <file>`. In the Bash tool this works with a heredoc.
 
@@ -156,13 +154,23 @@ Files: `Modules/DotCalculator.lua` (toc, after SealTwister), `ns.defaults.dotCal
 - **Safety:** every health, aura and combat log value goes through `ns:SafeValue`; each redraw is in `pcall`; anything unreadable hides the overlay. Redraws are event driven (`UNIT_HEALTH`, `UNIT_MAXHEALTH`, `UNIT_AURA`, `PLAYER_TARGET_CHANGED`, nameplate events, `PLAYER_REGEN_ENABLED`) folded into one 0.1 s timer. No `OnUpdate`. Overlay creation is deliberately not deferred in combat (it is an unprotected frame; deferring would leave pulled mobs bare).
 - **Frame names:** target bar path `TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer.HealthBar` is from Blizzard's `TargetFrame.xml` (Gethe mirror), with global `TargetFrameHealthBar` as fallback (DarkUI uses that global). **The nameplate health bar key is NOT confirmed for this client**: the code tries `UnitFrame.healthBar`, `UnitFrame.HealthBarsContainer.healthBar/HealthBar`, then scans for a StatusBar child. `/jfsdot` reports whether bars were found.
 
-### 5e. World Map pins (session 9) [code, untested in game]
+### 5f. World Map pins (session 9) [code, untested in game]
 Files: `Modules/WorldMap.lua` only. Config and UI were not changed: `showFlightMasters` and `showDungeons` already existed as independent defaults with checkboxes on page 2.
 - Flight pins use `MapTaxiNodeInfo.isUndiscovered` (checked in Blizzard API docs and its FlightPointDataProvider). Unknown paths are dimmed gray (`dim` flag in `PlacePin`); tooltip subtext is "Known/Unknown Flight Path | Faction". Node fields go through `ns:SafeValue`.
 - API dungeon entrances show their `description` as a third tooltip line (`extra`). The entrance API has no level range, so levels still come only from the static `DUNGEON_PINS` table.
 - `WorldMap:OnInit` registers `TAXIMAP_OPENED` and `TAXI_NODE_STATUS_CHANGED` through pcall; `QueueRefresh` folds triggers into one refresh after 0.1 s. Pins are cleared on map `OnHide` and at the start of every `Refresh`.
 - Not done: `WORLD_MAP_OPEN` (not found in retail source; existing `OnMapChanged` and `OnShow` hooks cover it). No combat check, since pins are our own unprotected frames.
 - Open risk: if this client already draws flight points and entrances natively, pins may be doubled. Unchecked.
+
+### 5g. Spells I Can Learn tab (session 9) [code, user saw it working]
+Files: `Modules/TrainingTab.lua`, `Core/TrainingData.lua` (generated, 9 classes, about 1400 spells), `THIRD_PARTY.txt` (MIT notice), toc entries for both Lua files. No setting, no defaults, always on. The user asked for it knowing the installed WhatsTraining addon (by Sveng, MIT) already does this; they chose "copy the data and add credit". Only the data tables were taken (spell ID, level, cost, prerequisite IDs, race/faction, required talent, trainer faction lists). All code is new. **Keep `THIRD_PARTY.txt` shipping with the addon.** Quest spells, weapon skills, pet abilities and tomes were not copied.
+- **Attach point:** `PlayerSpellsFrame.SpellBookFrame` (not a global `SpellBookFrame`; the global is unverified in this client). Waits for `Blizzard_PlayerSpells` via `EventUtil.ContinueOnAddOnLoaded` plus an `ADDON_LOADED` fallback. Our `JFSTrainingPanel` covers the book (child of `PlayerSpellsFrame`, level +100); our `JFSTrainingTab` button hangs below the bottom-right corner of `PlayerSpellsFrame`. The tab is labeled "Spells I Can Learn" (renamed from What's Training by the user; the title is inset 84 px to clear the round spellbook portrait that overlaps the top left of the panel). The tab's position and whether the panel hides the native book tabs are guesses. We only read Blizzard frames and `HookScript` OnShow/OnHide on the book, so no combat deferral exists.
+- **Buckets:** Available Now (`level <= player`), Coming Soon (up to `+2`), Later. Spells needing a talent not yet known are left out. A spell whose prerequisite rank is unlearned still shows under its level bucket.
+- **Learned check:** `C_SpellBook.IsSpellInSpellBook(id, Enum.SpellBookSpellBank.Player, false)` or `C_SpellBook.IsSpellKnown` (both seen used by WhatsTraining in this client). A rank also counts as learned when a higher rank that requires it (or a later spell in its override group) is known.
+- **Discount:** 10% when reaction >= 6 (Honored) with any of the class trainer factions (`ns.TrainerFactions`), via `C_Reputation.GetFactionDataByID(id).reaction`. Price = `floor((cost*(100-pct)+50)/100)`. Taken from WhatsTraining's comment that this client gives Friendly 0% and Honored 10%. Revered and Exalted are unverified. Pvp rank discount not modeled.
+- **Layout:** tab and panel title read "Spells I Can Learn" (the name the user chose). Title is inset 84 px (`TITLE_INSET`) to clear the portrait. Rows are 40 px with a 6 px gap, fixed-width level (60) and cost (120) columns, section headers have an underline. The Available Now header shows `Total`, the sum of the discounted costs in that bucket. Spacing constants are at the top of `TrainingTab.lua`.
+- **Updates:** `QueueRefresh` (0.1 s fold) on panel show, `PLAYER_LEVEL_UP` (level taken from the event arg, since `UnitLevel` lags), `SPELLS_CHANGED`, `UPDATE_FACTION`, `SPELL_DATA_LOAD_RESULT` (these three through pcall), and `OnEnable`. Rows rebuild only while the panel is shown. No `OnUpdate`.
+- **Unverified:** the panel and tab placement, whether `UPDATE_FACTION` and `SPELL_DATA_LOAD_RESULT` exist here, rank text from `C_Spell.GetSpellSubtext`, tooltips via `GameTooltip:SetSpellByID`, whether both tabs (ours and WhatsTraining's) coexist cleanly. Spells whose info is not loaded are skipped until `SPELL_DATA_LOAD_RESULT`.
 
 ### Other design facts still in force
 See section 8 (decisions). Tunables in `DarkUI.lua` [code]: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `BAR_GAP_FRAMES` = MultiBarBottomLeft, MultiBarBottomRight, StanceBar, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`.
@@ -252,17 +260,19 @@ Lua 5.1 (WoW flavor), no libraries, no Ace3. Files are mostly CRLF; some (git wa
 ### File structure (`JackiesForeverSuite/`) [code]
 ```
 JackiesForeverSuite.toc     Interface 16001, SavedVariables: JackiesForeverSuiteDB
+THIRD_PARTY.txt             MIT notice for the copied trainer data (must ship, see 5g)
 CLAUDE.md                   project rules (stale, see section 7)
 NOTES.md                    mostly unused checklist
 LICENSE                     MIT
 Core/Init.lua               ns, event bus (pcall protected), module registry (ordered), DB helpers
 Core/Config.lua             ns.defaults
 Core/BuffCatalog.lua        per-class buff list (44 entries use a group)
+Core/TrainingData.lua       generated class trainer table (spell ID, level, cost, prerequisites) and trainer factions
 Core/UI.lua                 settings window, /jfs, /reindeer, login message, Blizzard options panel button
 Media/                      Poppins-Regular.ttf, Poppins-SemiBold.ttf, OFL.txt, RoundBar.tga (cast/swing bars), Round.tga (settings window corners)
-Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, CastBar, FutureHooks
+Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, TrainingTab, CastBar, FutureHooks
 ```
-Repo root also holds `HANDOFF.md`, `LICENSE`, `Branding/`, `tools/`, `.gitignore`. Load order is the `.toc` order (Init, Config, BuffCatalog, UI, then modules as listed above).
+Repo root also holds `HANDOFF.md`, `LICENSE`, `Branding/`, `tools/`, `.gitignore`. Load order is the `.toc` order (Init, Config, BuffCatalog, TrainingData, UI, then modules; `TrainingData` must load before `TrainingTab`).
 
 ### Architecture [code]
 `local addonName, ns = ...` in every file. `ns:RegisterEvent(event, fn)`; `ns:RegisterModule(key, table)` (calls `OnInit` on our `ADDON_LOADED` after defaults merge, `OnEnable` on every `PLAYER_ENTERING_WORLD`, which fires after every loading screen, so `OnEnable` must be safe to repeat); `ns:GetDB()`; `ns:IsCombatLocked()`; `ns:SafeValue(v)` (nil if a secret value); `ns:Print(msg)`. `MergeDefaults` fills missing settings from `ns.defaults` without removing unknown keys.
@@ -288,6 +298,7 @@ The user's saved values differ (for example tracker width 900, height 40, cast b
 Session 1: `MainActionBar` (`.BorderArt`, `.EndCaps`), `ActionButton1-12` (`.IconMask`, `.SlotBackground`, `NormalTexture`), `MicroMenuContainer` > `MicroMenu`, `BagsBar` and bag buttons, `MinimapCluster`, `PlayerSpellsFrame`, `CommunitiesFrame`, `LFGListingFrame`, `CollectionsJournal`, `LegacySystemFrame`, `WorldMapFrame.BorderFrame.NineSlice`, `ObjectiveTrackerFrame`, `BuffFrame.AuraContainer`.
 Session 2: chat (`ChatFrame1Background`, `ChatFrame1EditBox`, `ChatFrame1Tab` with `.ActiveMiddle`/`.Middle`, `ChatFrameChannelButton`, `ChatFrameMenuButton`, `QuickJoinToastButton`), minimap (`MinimapCluster.ZoneTextButton`, `MiniMapMailIcon`, the unnamed day/night child found by atlas `UI-HUD-Minimap-DayCycle`, `LibDBIcon10_*`), player frame (`PlayerFrame.PlayerFrameContainer.FrameTexture`, `PlayerFrame.PlayerFrameContent.PlayerFrameContentMain` with `ManaBarArea`), color picker (`ColorPickerFrame.Content.ColorPicker`, `.Content.HexBox`, `.Footer.OkayButton/CancelButton`).
 Session 3: `StanceButton1` regions (30x30, `NormalTexture` atlas `UI-HUD-ActionBar-IconFrame-AddRow` 35x35 on OVERLAY), swing timer frames `SwingTimerMainHandFrame/OffHandFrame/RangedFrame` (`.Background`, `.Border`, `.StatusBar` with `.Pip`, `.TypeLabel`, `.TimeLabel`, `.barTexture`), `PLAYER_SWING` event (values not secret), macro APIs present (`CreateMacro`, `PickupMacro`, `GetNumMacros`, `C_Spell.IsSpellHelpful`).
+Session 9 (read from the installed WhatsTraining addon, not a screenshot): the spellbook is `PlayerSpellsFrame.SpellBookFrame`, load-on-demand with `Blizzard_PlayerSpells`; the round portrait on the top left of `PlayerSpellsFrame` draws over anything placed there. Native tab system is on the book (`PagedSpellsFrame`, `SearchBox`, `SettingsDropdown`).
 Session 4 player frame geometry from `/run` readouts: `PlayerFrame_GetHealthBarContainer()` 124x15, `ManaBarArea.ManaBar` 124x9 directly under, `FrameTexture` 198x71.
 
 ---
@@ -303,6 +314,7 @@ Session 4 player frame geometry from `/run` readouts: `PlayerFrame_GetHealthBarC
 - Implied only: the action bar combat fix (user never reported the bars vanishing again).
 
 ### Untested in game (written, deployed, never confirmed) [untested]
+Session 9: section 5f (flight path pins, taxi refresh, possible doubled pins) and the remaining unverified parts of 5g (Honored discount, rank text, level-up refresh, Revered/Exalted discount). The user did see the tab open, list Available Now, and the Total line, and called it good.
 Session 8: all of section 5e (the module has never run: nameplate bar lookup, tick learning from the combat log, whether `COMBAT_LOG_EVENT_UNFILTERED` is readable or secret in this client, `HARMFUL|PLAYER` aura filter, block placement and clamping, skull, settings page). Also section 5d beyond the CVar reading 1 (sparkles visible on quest objects, restore on untick, combat deferral, whether a full restart is needed).
 Session 7: all of section 5c (rank flyout and whether ranks exist, Highest Rank button, Help/Harm and Named Target gating, Put on cursor, combo window rows and trash buttons, bag item list, GCD warning, button look).
 Session 6: Seal Twister on real Echo auras (the icon row itself was seen with `/jfsseal test`; the Settings page controls, glow threshold, red flash and the talent/spec gating were not reported on); `/jfsseal` buff list.
@@ -339,6 +351,7 @@ Observed in sessions [old unless marked]:
 
 ## 12. Next steps
 
+0c. **Spells I Can Learn tab:** user-confirmed working. Still to check: the cost with and without Honored, a level-up while the panel is open, and BugSack. Ideas the user has not asked for: a total for Coming Soon and Later, rounded corners to match the settings window, a Collapse button per section.
 0b. **DoT Calculator:** the user restarts the game, lets a DoT tick, runs `/jfsdot` and reports the output (bars found, learned spells, estimate). If the nameplate bar is not found, get the real path with `/fstack` on a nameplate and fix `ResolvePlateBar`. If nothing is learned, check whether the combat log returns secret values (`/run print(issecretvalue and issecretvalue(select(2, CombatLogGetCurrentEventInfo())))` after a combat event).
 0a. **Macros:** the user /reloads and checks section 5c. If the rank flyout never shows, run a readout of `C_SpellBook.GetSpellBookItemInfo(...).subName` for a spell with ranks. If the GCD warning never fires, check `/run print(GetSpellBaseCooldown(<spellID>))`. If the item list is empty, check `C_Item.GetItemSpell`.
 0. **Seal Twister:** when the user reaches level 40 with the talent, run `/jfsseal` while an Echo is saved, send the real aura names, fix `ECHO_NAMES`, then check Require Talent on and off. Also check the spec index and spec API (`/run print(GetSpecialization and GetSpecialization())`). Commit when the user says so.
