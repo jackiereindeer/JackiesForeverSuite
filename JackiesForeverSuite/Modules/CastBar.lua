@@ -106,13 +106,18 @@ local function FormatClock(seconds)
 end
 
 local function ReadCast(isChannel)
-    local name, startMS, endMS, isTradeSkill, castID, _
+    local name, text, startMS, endMS, isTradeSkill, castID, _
     if isChannel then
-        name, _, _, startMS, endMS, isTradeSkill = UnitChannelInfo("player")
+        name, text, _, startMS, endMS, isTradeSkill = UnitChannelInfo("player")
     else
-        name, _, _, startMS, endMS, isTradeSkill, castID = UnitCastingInfo("player")
+        name, text, _, startMS, endMS, isTradeSkill, castID = UnitCastingInfo("player")
     end
-    name, startMS, endMS = ns:SafeValue(name), ns:SafeValue(startMS), ns:SafeValue(endMS)
+    name, text = ns:SafeValue(name), ns:SafeValue(text)
+    startMS, endMS = ns:SafeValue(startMS), ns:SafeValue(endMS)
+    -- Show the display text like Blizzard's bar does. Some spells (quest items:
+    -- "Opening - No Text") have an internal name that isn't meant to be shown.
+    if type(text) == "string" and text ~= "" then name = text end
+    if type(name) == "string" then name = name:gsub("%s*%-%s*No Text$", "") end
     if not (name and startMS and endMS) then return nil end
     return name, startMS / 1000, endMS / 1000, ns:SafeValue(isTradeSkill), ns:SafeValue(castID)
 end
