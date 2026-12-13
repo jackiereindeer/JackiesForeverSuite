@@ -293,26 +293,34 @@ local function IsDead()
     return UnitIsDeadOrGhost ~= nil and ns:SafeValue(UnitIsDeadOrGhost("player")) == true
 end
 
--- Transparency may change during combat (Show and Hide may not), so dying
--- mid-fight makes the icons invisible at once; UpdateState hides them for
--- real once combat ends.
-local function ApplyDeadAlpha()
-    local alpha = IsDead() and 0 or 1
-    for _, btn in ipairs(buttons) do btn:SetAlpha(alpha) end
+-- Transparency may change during combat (Show and Hide may not). An icon
+-- whose buff is no longer missing (put back on mid-fight, or the player died)
+-- turns invisible at once; UpdateState hides it for real once combat ends.
+local function ApplyAlpha(missing)
+    local stillMissing = {}
+    for _, buff in ipairs(missing) do stillMissing[buff.name] = true end
+    for _, btn in ipairs(buttons) do
+        btn:SetAlpha((btn.missingSpell and stillMissing[btn.missingSpell]) and 1 or 0)
+    end
 end
 
 function BuffReminders:UpdateState()
-    ApplyDeadAlpha()
-    -- The icons are secure buttons, which can't be changed during combat.
+    local db = ns:GetDB().buffReminders
+    -- No reminders while dead or a ghost.
+    local missing = {}
+    if db.enabled and not IsDead() then
+        local ok, list = pcall(GetMissingBuffs)
+        if ok and type(list) == "table" then missing = list end
+    end
+
+    -- The icons are secure buttons, which can't be shown, hidden or changed
+    -- during combat: only their transparency is updated until it ends.
     if ns:IsCombatLocked() then
         pendingUpdate = true
+        ApplyAlpha(missing)
         return
     end
     pendingUpdate = false
-
-    local db = ns:GetDB().buffReminders
-    -- No reminders while dead or a ghost.
-    local missing = (db.enabled and not IsDead()) and GetMissingBuffs() or {}
 
     -- One icon per missing buff, in a row centered on the anchor.
     local size = db.iconSize
@@ -331,6 +339,8 @@ function BuffReminders:UpdateState()
     for i = #missing + 1, #buttons do
         buttons[i]:Hide()
     end
+    -- After the icons are reassigned, so a reused icon is visible again.
+    ApplyAlpha(missing)
 end
 
 function BuffReminders:OnEnable()

@@ -192,8 +192,8 @@ Sidebar button "Quick Keybind" in `Core/UI.lua`, above Reload UI. Does what Bliz
 ### Flight paths: other faction hidden (session 13) [code, untested]
 The user asked that other-faction flight masters not appear at all (they were drawn with a red tint). `WorldMap.lua` now skips them; a node whose faction can't be read is also skipped. This replaces "other faction = red tint" in 5f.
 
-### Buff reminders while dead (session 13) [code, untested]
-`BuffReminders:UpdateState` shows nothing while `UnitIsDeadOrGhost("player")`. It re-runs on `PLAYER_DEAD`, `PLAYER_ALIVE` and `PLAYER_UNGHOST`. Because the icons are secure buttons, dying in combat sets their alpha to 0 at once (alpha is allowed in combat), and they are hidden for real after combat.
+### Buff reminders while dead or rebuffed in combat (session 13) [code, untested]
+`BuffReminders:UpdateState` shows nothing while `UnitIsDeadOrGhost("player")`. It re-runs on `PLAYER_DEAD`, `PLAYER_ALIVE` and `PLAYER_UNGHOST`. The icons are secure buttons, so in combat they can't be shown or hidden; instead `UpdateState` still checks the missing list on every (debounced) `UNIT_AURA` in combat and `ApplyAlpha` sets alpha 0 on any icon whose buff is no longer missing (put back on mid-fight, or the player died), alpha 1 if it falls off again. They are hidden for real after combat. A buff that first goes missing during combat still can't get a new icon until combat ends. An invisible icon can still be clicked in combat (harmless: it recasts the buff).
 
 ### 5l. Candy-cane restyle (session 13) [code, untested]
 Spec from the user's restyle zip (master prompt + `Reference_Mockup.html`, the approved Quality of Life page). Spec rules that stay in force:
