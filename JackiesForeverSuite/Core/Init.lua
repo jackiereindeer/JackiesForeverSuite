@@ -72,7 +72,8 @@ function ns:SafeValue(val)
 end
 
 function ns:Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff9966ff[JackiesForeverSuite]|r " .. tostring(msg))
+    -- E6805E is the coral accent of the settings window (0.90, 0.50, 0.37).
+    DEFAULT_CHAT_FRAME:AddMessage("|cffE6805E[JackiesForeverSuite]|r " .. tostring(msg))
 end
 
 local function MergeDefaults(target, defaults)

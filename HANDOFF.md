@@ -101,7 +101,8 @@ Checked and left alone on purpose:
 - Window Mover's Shift+right-click reset calls Blizzard's `UpdateUIPanelPositions` from addon code, a possible taint source. The user reports it works; left as is.
 - Dark UI "Flat Status Bar Textures" does not undo itself when turned off until `/reload` (the Blizzard options panel text says some changes need a reload).
 - Honor cap hard-coded at 25000 in the tracker.
-- The chat print prefix color is still purple (`9966ff`), not the coral palette (cosmetic; ask before changing).
+
+Late in session 11, at the user's request: the chat print prefix (`ns:Print` in `Init.lua`) changed from purple `9966ff` to the coral accent `E6805E`. [untested]
 
 ---
 
@@ -308,5 +309,5 @@ Observed:
 3. **GitHub release v0.2.0** with the zip, so friends get the current version (needs the user's go-ahead: it publishes).
 4. **Seal Twister:** at level 40 with the talent, run `/jfsseal` with an Echo up and fix `ECHO_NAMES`.
 5. **World Map:** fix the dungeon coordinates that disagree with ForeverDungeonJournal if the user wants; confirm the Mount Hyjal map ID with `/run print(C_Map.GetBestMapForUnit("player"))` in Hyjal.
-6. Open questions for the user are listed at the end of the session 11 chat (chat prefix color, NOTES.md, Window Mover reset, dungeon coordinates, license name).
+6. Open questions from session 11 the user has not answered yet: delete `NOTES.md`; keep or remove the Window Mover Shift+right-click reset; switch dungeon coordinates to ForeverDungeonJournal's; whether "JackieReindeer" is the right license name; version 0.2.0 (picked by Claude). Answered: chat prefix is now coral.
 7. Optional ideas the user has not asked for: rounded nav buttons and segmented controls; recolor the logo to coral; class color strip on target/focus frames; a total for Coming Soon and Later in the trainer tab.
