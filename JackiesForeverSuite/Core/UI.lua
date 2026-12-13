@@ -2235,7 +2235,7 @@ local MODIFIER_KEYS = {
 }
 
 local function BuildFishingWindow()
-    local function Module() return ns.modules.BetterFishing end
+    local function Module() return ns.modules.FishingEnhancer end
     local f = CreateFrame("Frame", "JFSFishingFrame", UIParent)
     fishingFrame = f
     f:SetSize(300, 188)

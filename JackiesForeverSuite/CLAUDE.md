@@ -4,7 +4,7 @@ The full project state lives in `HANDOFF.md` at the repo root. Repo-wide rules (
 
 ## What this is
 A modular WoW addon for the "WoW: Forever" client (Interface 16001, see `JackiesForeverSuite.toc`). Lua 5.1, no libraries.
-Modules (one file each in `Modules/`): QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, BetterFishing, TrainingTab, CastBar.
+Modules (one file each in `Modules/`): QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, FishingEnhancer, TrainingTab, CastBar.
 
 ## Layout
 - `Core/Init.lua`: event bus (`ns:RegisterEvent`, errors contained), module registry (`ns:RegisterModule`, `OnInit` once, `OnEnable` after every loading screen), `ns:GetDB`, `ns:IsCombatLocked`, `ns:SafeValue`, `ns:Print`.

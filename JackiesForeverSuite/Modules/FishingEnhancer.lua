@@ -1,6 +1,6 @@
 local addonName, ns = ...
-local BetterFishing = {}
-ns:RegisterModule("BetterFishing", BetterFishing)
+local FishingEnhancer = {}
+ns:RegisterModule("FishingEnhancer", FishingEnhancer)
 
 -- One key that casts Fishing when idle and interacts with the bobber while the
 -- Fishing channel is running. The key only works while fishing is switched on
@@ -32,11 +32,11 @@ local cleanupPending = false                -- release work that had to wait for
 ----------------------------------------------------------------------
 local function GetDB()
     local db = ns:GetDB()
-    return db and db.betterFishing
+    return db and db.fishingEnhancer
 end
 
 local function Notify()
-    if BetterFishing.onChange then BetterFishing.onChange() end
+    if FishingEnhancer.onChange then FishingEnhancer.onChange() end
 end
 
 local function GetFishingName()
@@ -64,8 +64,9 @@ end
 local function EnsureFrames()
     if not owner then
         owner = CreateFrame("Frame", "JFSFishingOwner", UIParent, "SecureHandlerStateTemplate")
+        -- The state driver passes the number 1 (it runs tonumber on the value).
         owner:SetAttribute("_onstate-combat", [[
-            if newstate == "1" then self:ClearBindings() end
+            if newstate == 1 or newstate == "1" then self:ClearBindings() end
         ]])
         RegisterStateDriver(owner, "combat", "[combat] 1; 0")
     end
@@ -149,7 +150,7 @@ end
 
 events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_REGEN_DISABLED" then
-        BetterFishing:Stop("combat")
+        FishingEnhancer:Stop("combat")
     else
         RefreshBobber(event)
     end
@@ -158,21 +159,21 @@ end)
 ----------------------------------------------------------------------
 -- Public API (used by the /jfs fishing window)
 ----------------------------------------------------------------------
-function BetterFishing:IsActive() return active end
+function FishingEnhancer:IsActive() return active end
 
-function BetterFishing:GetKey()
+function FishingEnhancer:GetKey()
     local db = GetDB()
     return db and db.key or ""
 end
 
 -- Short readable name for the key box.
-function BetterFishing:GetKeyText()
+function FishingEnhancer:GetKeyText()
     local key = self:GetKey()
     if key == "" then return "Not bound" end
     return (key:gsub("SPACE", "Spacebar"))
 end
 
-function BetterFishing:SetKey(key)
+function FishingEnhancer:SetKey(key)
     local db = GetDB()
     if not db then return end
     db.key = key or ""
@@ -186,7 +187,7 @@ function BetterFishing:SetKey(key)
     Notify()
 end
 
-function BetterFishing:Start()
+function FishingEnhancer:Start()
     local db = GetDB()
     if not db or active then return end
     if ns:IsCombatLocked() then
@@ -213,7 +214,7 @@ end
 
 -- Stops fishing and gives the key back. Safe to call at any time; anything
 -- that cannot be done in combat is finished when combat ends.
-function BetterFishing:Stop(reason)
+function FishingEnhancer:Stop(reason)
     local was = active
     active = false
     bobberOut = false
@@ -228,7 +229,7 @@ function BetterFishing:Stop(reason)
 end
 
 -- Clears the key and stops fishing. The key goes back to its normal action.
-function BetterFishing:ClearKey()
+function FishingEnhancer:ClearKey()
     self:Stop()
     local db = GetDB()
     if db then db.key = "" end
@@ -238,7 +239,18 @@ end
 ----------------------------------------------------------------------
 -- Module hooks
 ----------------------------------------------------------------------
-function BetterFishing:OnInit()
+function FishingEnhancer:OnInit()
+    -- The module used to be called BetterFishing. Move its saved settings
+    -- (key, softInteract, cvarBackup) to the new name once, then drop the old.
+    local root = ns:GetDB()
+    if root and type(root.betterFishing) == "table" then
+        root.fishingEnhancer = root.fishingEnhancer or {}
+        for k, v in pairs(root.betterFishing) do
+            root.fishingEnhancer[k] = v
+        end
+        root.betterFishing = nil
+    end
+
     -- Put back a CVar left changed by a crash or a /reload while fishing.
     RestoreSoftInteract()
     ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
@@ -250,7 +262,7 @@ function BetterFishing:OnInit()
     end)
 end
 
-function BetterFishing:OnEnable()
+function FishingEnhancer:OnEnable()
     -- Runs after every loading screen. Nothing to redo while fishing is off.
     if not active then RestoreSoftInteract() end
 end
