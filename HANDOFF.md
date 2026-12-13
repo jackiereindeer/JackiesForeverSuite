@@ -1,10 +1,10 @@
 # JackiesForeverSuite - Handoff Document
 
-Updated 2026-12-13, end of session 14. Read this fully before touching anything.
+Updated 2026-12-13, end of session 15. Read this fully before touching anything.
 
-Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released **v0.3.1**. Everything is committed, pushed to GitHub and released with a zip for CurseForge (section 6).
+Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release and renamed BetterFishing to Fishing Enhancer (5r), and released **v0.3.2**. Everything is committed, pushed to GitHub and released with a zip for CurseForge (section 6).
 
-**Test status [user, session 14]: the user confirmed everything in the whole addon works in game, including all of session 13 and 14. The only pending test is Seal Twister (5b), once the user's Paladin reaches level 40 (coming soon).**
+**Test status [user, session 15]: the user confirmed everything in the whole addon works in game, including all of sessions 13 to 15. The only pending test is Seal Twister (5b), once the user's Paladin reaches level 40 (coming soon).**
 
 `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini: never commit it. Several chats sometimes work in this folder at once, so run `git status` first and ask before committing anything you did not write.
 
@@ -36,13 +36,14 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 | 7 | Macros page rebuild and Cooldown Combo window (5c) |
 | 8 | Quest Items Sparkle (5d), DoT Calculator (5e) |
 | 9 | World Map flight pins, raids, map reveal (5f), Spells I Can Learn tab (5g) |
-| 10 | BetterFishing and the `/jfs fishing` window (5h) |
+| 10 | FishingEnhancer and the `/jfs fishing` window (5h) |
 | 11 | Full review and cleanup (section 3), Fishing settings page (5i), more dark panels (5j), release v0.2.0 |
 | 12 | Quick Keybind button (5k) |
 | 13 | Candy-cane restyle of all our windows (5l), Spells I Can Learn restyle and spec icons (5g), buff reminders hide when dead or rebuffed in combat (5m), tracker short numbers and reload-proof session (5n), other-faction flight paths hidden (5o), `/jfs` in combat opens after combat (5p), release v0.3.0 |
 | 14 | Cast bar display text and Class Icon Portraits fix (5q), release v0.3.1; user confirmed the whole addon works in game |
+| 15 | Bar gap removed (bars belong to Edit Mode), sun/moon stays visible, fishing combat key fix, BetterFishing renamed Fishing Enhancer (5r), release v0.3.2 |
 
-Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, BetterFishing, TrainingTab, CastBar. The settings window opens with `/jfs` (advertised) or `/reindeer` (hidden easter egg). In combat `/jfs` says it will open when combat ends and then opens; the window can always be closed. `/jfs fishing` opens the fishing window.
+Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, FishingEnhancer, TrainingTab, CastBar. The settings window opens with `/jfs` (advertised) or `/reindeer` (hidden easter egg). In combat `/jfs` says it will open when combat ends and then opens; the window can always be closed. `/jfs fishing` opens the fishing window.
 
 The client is a modern retail-style engine (`NineSlice`, `MainActionBar`, `C_Spell`, `C_UnitAuras`, mask textures assumed) with Classic-era content [old].
 
@@ -56,8 +57,8 @@ The client is a modern retail-style engine (`NineSlice`, `MainActionBar`, `C_Spe
 | Addon source in the repo | `...\JackiesForeverSuiteRepo\JackiesForeverSuite\` |
 | In-game copy (what WoW loads) | `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\JackiesForeverSuite\` |
 | Old duplicate, stale, ignore [old] | `C:\Users\braej\Documents\JackiesForeverSuite` |
-| Release zip v0.3.1 (session 14, for CurseForge) | `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.1.zip` |
-| Older zips | `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.0.zip`, `-v0.2.0.zip`, `-v0.1.0.zip` |
+| Release zip v0.3.2 (session 15, for CurseForge) | `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.2.zip` |
+| Older zips | `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.1.zip`, `-v0.3.0.zip`, `-v0.2.0.zip`, `-v0.1.0.zip` |
 | Restyle spec (session 13) | `Branding\restyle-spec\MASTER_PROMPT.md`, `Reference_Mockup.html` (original zip: the user's OneDrive Screenshots folder) |
 | Old logo (not used in game) | `Branding\jfs-logo-400.png` |
 
@@ -172,12 +173,13 @@ Files: `Modules/TrainingTab.lua`, `Core/TrainingData.lua` (generated trainer dat
 - **Spec icons:** the spellbook's own icons are `PlayerSpellsFrame.SpellBookFrame.CategoryTabSystem` (tabs with `.Icon`, `.IconMask`, `.SquareBackground`, frame level 101-102, from the user's /fstack). `FitPanel` starts our panel just below them (measured on every show and book size change; 0 if hidden or not along the top) and `HookCategoryTabs` hooks each tab's OnClick and OnMouseUp to close our panel, so clicking a spec icon shows that page. Nothing of Blizzard's is changed.
 - Dots are made once for a 1600x1100 area and hidden outside the panel's current size (the book can be half width; the user saw dots spilling past it before this fix).
 
-### 5h. BetterFishing and the `/jfs fishing` window (session 10) [code, user reports it works]
-Files: `Modules/BetterFishing.lua`, `ns.defaults.betterFishing` (`key = ""`, `softInteract = true`), `BuildFishingWindow` and `ns:ToggleFishingMenu` in `Core/UI.lua`. Whether fishing is on is never saved.
+### 5h. FishingEnhancer and the `/jfs fishing` window (session 10) [code, user reports it works]
+Files: `Modules/FishingEnhancer.lua`, `ns.defaults.fishingEnhancer` (`key = ""`, `softInteract = true`), `BuildFishingWindow` and `ns:ToggleFishingMenu` in `Core/UI.lua`. Whether fishing is on is never saved.
+- **Renamed in session 15** from BetterFishing at the user's request (file, module, `db` key). `OnInit` moves an old `db.betterFishing` table into `db.fishingEnhancer` once and deletes it [untested].
 - **Window** (`JFSFishingFrame`, 300x188 since session 13): movable, Esc closes, refuses to open in combat. Key box (click, then press a key; Alt/Ctrl/Shift prefixes; Escape cancels the capture only), Start/Stop, Clear.
 - **One key:** while idle the key is an override click on the secure `JFSFishingCastButton` (casts Fishing); while the Fishing channel runs it is `INTERACTTARGET` (picks the bobber).
 - **Release:** bindings belong to `JFSFishingOwner`, a `SecureHandlerStateTemplate` frame whose `[combat]` state driver clears them the moment combat starts. Entering combat also stops fishing.
-- **CVar:** `SoftTargetInteract` set to 3 while fishing, previous value in `db.betterFishing.cvarBackup`, restored on Stop and on load if left over.
+- **CVar:** `SoftTargetInteract` set to 3 while fishing, previous value in `db.fishingEnhancer.cvarBackup`, restored on Stop and on load if left over.
 
 ### 5i. Fishing settings page (session 11) [code, user confirmed]
 Page 9 has one centered button, "Open Fishing Window", which calls `ns:ToggleFishingMenu()`.
@@ -210,8 +212,15 @@ User request: other-faction flight masters (previously red-tinted) are skipped i
 - **Cast bar** (`Modules/CastBar.lua`, `ReadCast`): shows the display text (second return of `UnitCastingInfo`/`UnitChannelInfo`, what Blizzard's bar shows), falling back to the spell name, and strips a trailing " - No Text". Quest items used to show "Opening - No Text".
 - **Class Icon Portraits** (`DarkUI:ApplyClassPortraits`, Dark UI page): label is now "Class Icon Portraits" (user's wording; was "Class-Colored / Class Icon Player Portraits"). Default `classPortraits = false`. The `UnitFramePortrait_Update` hook marks frames it changed (`jfsClassIcon`) and resets their tex coords when the setting is off; toggling redraws `PORTRAIT_FRAMES` (player, target, target-of-target, focus, focus-target, party 1-4) right away.
 
+### 5r. Session 15 fixes (v0.3.2) [code, user confirmed]
+- **Bar gap removed:** see section 7 ("Bottom action bar positions belong to Edit Mode"). `DarkUI:ApplyBarGap` and its secure handler are gone.
+- **Minimap sun/moon:** the DayCycle art is tinted `f + (1 - f) * color` with `DAYCYCLE_MIN_BRIGHTNESS = 0.45` (same idea as the mail icon), so a black bar color no longer turns it into a black disc. Its ring still gets the full color.
+- **Secure state values are numbers:** `SecureStateDriver.lua` runs `tonumber` on the value, so `_onstate-*` snippets get `1`, not `"1"`. Fishing Enhancer's combat snippet now accepts both (it never fired before).
+- **Rename:** see 5h.
+- Gotcha: Git Bash `sed -i` turns CRLF files into LF (whole-file diffs). Use a Node script that keeps the file's line endings, and check `git ls-files --eol` before committing.
+
 ### Other design facts still in force [code]
-Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `BAR_GAP_FRAMES` = MultiBarBottomLeft, MultiBarBottomRight, StanceBar, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`. `TrackerBar.lua`: `BOTTOM_TEXT_DROP 7`.
+Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`. `TrackerBar.lua`: `BOTTOM_TEXT_DROP 7`.
 
 ---
 
@@ -219,12 +228,12 @@ Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_
 
 - **License:** MIT (`LICENSE` at the repo root and in `JackiesForeverSuite/LICENSE` so it ships). Copyright line "JackieReindeer" (a guess; the user can change it). Notes at the end of both: Poppins, Fredoka and Nunito are under the SIL Open Font License; `Media/Logo.tga` is commissioned art, not MIT, all rights reserved. Trainer data credit in `THIRD_PARTY.txt`.
 - **Copied-code scan (session 5):** only generic WoW boilerplate matched other installed addons.
-- **GitHub releases:** v0.1.0, v0.1.1, v0.2.0, v0.3.0, and **v0.3.1 (session 14, everything in this handoff): https://github.com/jackiereindeer/JackiesForeverSuite/releases/tag/v0.3.1** with `JackiesForeverSuite-v0.3.1.zip` attached. The zip was replaced once after release (label rename, commit `964f2d8`), so the `v0.3.1` tag points one commit before the zip contents; harmless. Friends download the zip from that page; https://github.com/jackiereindeer/JackiesForeverSuite/releases/latest always points at the newest release. If code changes after a release, the zip is stale: rebuild it and run `gh release upload v0.3.1 <zip> --clobber`, or make a new version.
+- **GitHub releases:** v0.1.0, v0.1.1, v0.2.0, v0.3.0, v0.3.1, and **v0.3.2 (session 15, everything in this handoff): https://github.com/jackiereindeer/JackiesForeverSuite/releases/tag/v0.3.2** with `JackiesForeverSuite-v0.3.2.zip` attached. Friends download the zip from that page; https://github.com/jackiereindeer/JackiesForeverSuite/releases/latest always points at the newest release. If code changes after a release, the zip is stale: rebuild it and run `gh release upload v0.3.2 <zip> --clobber`, or make a new version.
 
 ### CurseForge (the user does it by hand)
 - Uploads go to moderator review (minutes to three workdays). No AI rule. No external download links in the description. The name must not contain the game name; "Forever" might be flagged (rename if rejected).
 - User choices [user]: license MIT, "Allow distribution to 3rd party".
-- Session 5 upload failed with "Error uploading file", cause unknown. Whether the v0.2.0 upload worked was never reported. The v0.3.1 zip is ready at `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.1.zip`.
+- Session 5 upload failed with "Error uploading file", cause unknown. Whether the v0.2.0 upload worked was never reported. The v0.3.2 zip is ready at `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.2.zip`.
 - Upload API exists but needs the user's token; the user decided not to use it. Do not handle their token.
 
 ---
@@ -240,6 +249,7 @@ Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_
 - **Color picker rule:** helper UI shown with `ColorPickerFrame` must be its child (it cancels on outside clicks). Calling `SetupColorPickerAndShow` while open re-cancels.
 - **`SetStatusBarTexture` resets a StatusBar's color to white**: set the color after the texture.
 - **Edit Mode taint rule:** on Edit Mode frames (action bars, `StanceBar`, `MicroMenuContainer`, `MainStatusTrackingBarContainer`, swing timer bars) call `SetPointBase`, `SetScaleBase`, `SetShownBase` when they exist, never the overriding versions. Plain texture and color calls are safe.
+- **Bottom action bar positions belong to Edit Mode (session 15).** The old 4 px "bar gap" (moving MultiBarBottomLeft/Right and StanceBar up) was removed: Blizzard re-places all bottom bars in combat (`EditModeActionBarSystemMixin:UpdateGridLayout` runs on every stance bar update, which for a Paladin is every global cooldown, plus `PLAYER_REGEN_DISABLED`), and no combat-safe code can follow it. A secure `[combat]` state handler was tried and lost every time (readouts in session 15). Users who want more space move the bars in Edit Mode; Blizzard leaves bars that are not in their default position alone.
 - **Blizzard frames are read and hooked, never changed** (spellbook, its spec icons, options).
 - BugGrabber errors: `C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\54628131#1\SavedVariables\!BugGrabber.lua` (written on `/reload` or logout).
 - **Swing timer is a reskin of Blizzard's bars**, not a custom bar. `PLAYER_SWING` is readable if a custom bar is ever wanted.
@@ -262,7 +272,7 @@ Lua 5.1 (WoW flavor), no libraries. Files are a mix of CRLF and LF; git warns ab
 
 ### File structure (`JackiesForeverSuite/`) [code]
 ```
-JackiesForeverSuite.toc     Interface 16001, Version 0.3.0, SavedVariables: JackiesForeverSuiteDB
+JackiesForeverSuite.toc     Interface 16001, Version 0.3.2, SavedVariables: JackiesForeverSuiteDB
 THIRD_PARTY.txt             MIT notice for the copied trainer data (must ship)
 LICENSE                     MIT, plus font and logo notes
 CLAUDE.md, NOTES.md         not shipped (excluded from deploy and zip); NOTES.md is an unused checklist
@@ -274,7 +284,7 @@ Core/MapOverlayData.lua     generated map overlay file IDs (section 5f)
 Core/UI.lua                 style helpers (ns.Style), settings window, combo and fishing windows, /jfs, /reindeer, login message, Blizzard options panel button
 Media/                      Logo.tga (not MIT), Circle.tga, RoundRect.tga, StripeTile.tga, ScallopH.tga, ScallopV.tga, RoundBar.tga (cast/swing bars), Poppins fallback fonts + OFL.txt
 Fonts/                      Fredoka-SemiBold/Bold, Nunito-SemiBold/Bold, OFL-Fredoka.txt, OFL-Nunito.txt
-Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, BetterFishing, TrainingTab, CastBar
+Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, FishingEnhancer, TrainingTab, CastBar
 ```
 Repo root also holds `HANDOFF.md`, `CLAUDE.md`, `LICENSE`, `Branding/`, `tools/`, `.gitignore`. Load order is the `.toc` order (Init, Config, data files, UI, then modules), so modules can use `ns.Style`.
 
@@ -322,6 +332,6 @@ Observed:
 **No in-game tests are pending except Seal Twister [user, session 14].** Everything else was confirmed working in game. Do not re-check the old session 11 or 13 lists.
 
 1. **Seal Twister (the only pending test):** the user's Paladin reaches level 40 soon. With the talent learned and an Echo up, run `/jfsseal`, read the real aura name and fix `ECHO_NAMES` in `Modules/SealTwister.lua` if it differs (5b). Then check the icons, glow and `requireTalent` gating.
-2. **CurseForge:** the user uploads `JackiesForeverSuite-v0.3.1.zip` by hand (changelog text was given in session 14). If it fails, ask for the exact error.
+2. **CurseForge:** the user uploads `JackiesForeverSuite-v0.3.2.zip` by hand (changelog text was given in session 15). If it fails, ask for the exact error.
 3. **World Map:** fix the dungeon coordinates that disagree with ForeverDungeonJournal if the user wants; confirm the Mount Hyjal map ID with `/run print(C_Map.GetBestMapForUnit("player"))` in Hyjal.
 4. Open questions the user has not answered: delete `NOTES.md`; keep or remove the Window Mover Shift+right-click reset; whether "JackieReindeer" is the right license name; whether `/jfs fishing` and Quick Keybind should also wait for combat to end instead of refusing.
