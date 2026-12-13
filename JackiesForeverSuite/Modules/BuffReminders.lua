@@ -55,11 +55,20 @@ local function GetPlayerBuffNames()
     return names
 end
 
+-- Asks the game directly whether a buff with this name is on the player.
+-- Only whether an aura comes back is used, not any of its fields, so this
+-- still works if aura details can't be read (for example during combat).
+local function HasBuffNamed(name)
+    if not (C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName) then return false end
+    local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", name, "HELPFUL")
+    return ok and aura ~= nil
+end
+
 local function IsActive(have, name, entry)
-    if have[name] then return true end
+    if have[name] or HasBuffNamed(name) then return true end
     if entry and entry.alt then
         for _, altName in ipairs(entry.alt) do
-            if have[altName] then return true end
+            if have[altName] or HasBuffNamed(altName) then return true end
         end
     end
     return false
@@ -241,20 +250,28 @@ local function BuildReminderButton(i)
     btn:SetAttribute("type", "spell")
     btn:SetAttribute("unit", "player")
 
-    btn.icon = btn:CreateTexture(nil, "ARTWORK")
+    -- Everything you see sits on a plain inner frame, and the pulse animates
+    -- that frame. An alpha animation on the button itself would overwrite the
+    -- button's alpha every frame, and the button's alpha is the only way to
+    -- hide it during combat (see ApplyAlpha).
+    local visual = CreateFrame("Frame", nil, btn)
+    visual:SetAllPoints()
+    btn.visual = visual
+
+    btn.icon = visual:CreateTexture(nil, "ARTWORK")
     btn.icon:SetAllPoints()
 
     -- Outline: a slightly bigger copy of the icon, tinted dark, drawn behind it.
     -- The icon art has rounded corners, so the outline gets the same rounded shape.
     -- Its color follows the Dark UI bar color (see ApplyOutline).
     local t = OUTLINE_THICKNESS
-    btn.outline = btn:CreateTexture(nil, "BACKGROUND", nil, -8)
+    btn.outline = visual:CreateTexture(nil, "BACKGROUND", nil, -8)
     btn.outline:SetPoint("TOPLEFT", btn, "TOPLEFT", -t, t)
     btn.outline:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", t, -t)
     btn.outline:SetDesaturated(true)   -- so the tint gives one flat dark color
     ApplyOutlineColor(btn)
 
-    local ag = btn:CreateAnimationGroup()
+    local ag = visual:CreateAnimationGroup()
     ag:SetLooping("BOUNCE")
     local fade = ag:CreateAnimation("Alpha")
     fade:SetFromAlpha(0.35)
