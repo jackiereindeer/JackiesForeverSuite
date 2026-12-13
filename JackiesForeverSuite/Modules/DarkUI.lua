@@ -474,57 +474,6 @@ function DarkUI:ApplyMicroAlign()
     microAlignAppliedY = newY
 end
 
--- Extra space, in pixels, between the main action bar and the bars above it.
-local BAR_GAP_EXTRA = 4
--- StanceBar is included so it moves up with the bars it sits on top of.
-local BAR_GAP_FRAMES = { "MultiBarBottomLeft", "MultiBarBottomRight", "StanceBar" }
-
-local barGapState = {}      -- per bar: the Blizzard offset and the one we last set
-local barGapHooked = {}
-local barGapApplying = false
-local barGapPending = false
-
-function DarkUI:ApplyBarGap()
-    -- These bars are protected, so they can't be moved during combat.
-    if ns:IsCombatLocked() then
-        barGapPending = true
-        return
-    end
-    barGapPending = false
-
-    local mainBar = _G.MainActionBar
-    if not mainBar then return end
-
-    barGapApplying = true
-    for _, name in ipairs(BAR_GAP_FRAMES) do
-        local bar = _G[name]
-        if bar and bar.GetPoint then
-            if not barGapHooked[name] then
-                barGapHooked[name] = true
-                hooksecurefunc(bar, "SetPoint", function()
-                    if not barGapApplying then DarkUI:ApplyBarGap() end
-                end)
-            end
-
-            local point, relativeTo, relativePoint, x, y = bar:GetPoint(1)
-            -- Only touch bars sitting on the main bar, so a custom layout is left alone.
-            if relativeTo == mainBar and y then
-                local state = barGapState[name]
-                if not state or math.abs(y - state.applied) > 0.01 then
-                    state = { base = y, applied = y }
-                    barGapState[name] = state
-                end
-                local target = state.base + (IsDarkened() and BAR_GAP_EXTRA or 0)
-                if math.abs(target - y) > 0.01 then
-                    SafeSetPoint(bar, point, relativeTo, relativePoint, x, target)
-                    state.applied = target
-                end
-            end
-        end
-    end
-    barGapApplying = false
-end
-
 -- Sets a texture's color and puts it back if Blizzard's code recolors it later
 -- (bag slots do this whenever the bag updates).
 local lockedColors = {}
@@ -873,6 +822,8 @@ local MINIMAP_TEXTURES = {
 -- 0 = can go fully black, 1 = untouched) with a dark outline behind it.
 local MAIL_MIN_BRIGHTNESS = 0.45
 local MAIL_OUTLINE_SIZE = 1.5
+-- Lowest brightness for the minimap sun/moon art (0 = can go fully black, 1 = untouched).
+local DAYCYCLE_MIN_BRIGHTNESS = 0.45
 local mailOutline
 
 local function ApplyMailIcon(on, r, g, b)
@@ -920,13 +871,15 @@ function DarkUI:ApplyMinimapExtras()
 
     -- Day/night dial on the minimap. It has no name, so it is found by its art:
     -- the child of MinimapContainer whose .Background uses the DayCycle atlas.
-    -- Both the sun/moon art and its ring (Frame-Cycle atlas) are tinted.
+    -- The ring (Frame-Cycle atlas) gets the full dark color. The sun/moon art
+    -- keeps a minimum brightness, like the mail icon, so black doesn't hide it.
     local container = ResolvePath("MinimapCluster.MinimapContainer")
     if container and container.GetChildren then
+        local f = DAYCYCLE_MIN_BRIGHTNESS
         for _, child in ipairs({ container:GetChildren() }) do
             local bg = child.Background
             if bg and bg.GetAtlas and bg:GetAtlas() == "UI-HUD-Minimap-DayCycle" then
-                ApplyTint(bg, on, r, g, b)
+                ApplyTint(bg, on, f + (1 - f) * r, f + (1 - f) * g, f + (1 - f) * b)
                 for _, region in ipairs({ child:GetRegions() }) do
                     if region.GetAtlas and region:GetAtlas() == "UI-HUD-Minimap-Frame-Cycle" then
                         ApplyTint(region, on, r, g, b)
@@ -1207,7 +1160,6 @@ function DarkUI:ApplyAll()
     self:ApplyPlayerDividers()
     self:ApplyEliteDragon()
     self:ApplyTrackerBar()
-    self:ApplyBarGap()
     self:ApplyGryphons()
     self:ApplyStanceIcons()
     self:ApplyChat()
@@ -1265,9 +1217,6 @@ function DarkUI:OnEnable()
 end
 
 ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
-    if barGapPending then
-        DarkUI:ApplyBarGap()
-    end
     if microScalePending then
         DarkUI:ApplyMicroScale()
     end
