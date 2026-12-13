@@ -87,6 +87,10 @@ ns.defaults = {
         ticks = {},             -- learned: spellID -> damage per tick
         intervals = {},         -- learned: spellID -> seconds between ticks
     },
+    betterFishing = {
+        key = "",               -- saved fishing key ("" = none), e.g. "SPACE"
+        softInteract = true,    -- raise SoftTargetInteract while fishing so the bobber can be picked, then restore it
+    },
     castBar = {
         enabled = true,         -- our cast bar on, Blizzard's player cast bar off
         unlocked = false,       -- true = sample bar shown and draggable

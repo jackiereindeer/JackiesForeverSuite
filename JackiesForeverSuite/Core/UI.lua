@@ -1846,10 +1846,148 @@ function ns:ToggleSettings()
     BuildSettingsWindow():Show()
 end
 
+----------------------------------------------------------------------
+-- Fishing menu (/jfs fishing): a small window with a key box and Start/Clear.
+----------------------------------------------------------------------
+local fishingFrame
+local MODIFIER_KEYS = {
+    LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true,
+    LALT = true, RALT = true, LMETA = true, RMETA = true,
+}
+
+local function BuildFishingWindow()
+    local function Module() return ns.modules.BetterFishing end
+    local f = CreateFrame("Frame", "JFSFishingFrame", UIParent)
+    fishingFrame = f
+    f:SetSize(280, 160)
+    f:SetPoint("CENTER", 0, 120)
+    f:SetFrameStrata("DIALOG")
+    f:SetToplevel(true)
+    f:SetClampedToScreen(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    AddBox(f, C.bg, C.border)
+    table.insert(UISpecialFrames, "JFSFishingFrame")   -- Escape closes it
+    f:Hide()
+
+    Text(f, "JFS_FontTitle", 20, -18, "Fishing")
+    local close = CreateFrame("Button", nil, f)
+    close:SetSize(26, 26)
+    close:SetPoint("TOPRIGHT", -10, -10)
+    local closeText = close:CreateFontString(nil, "OVERLAY", "JFS_FontClose")
+    closeText:SetPoint("CENTER")
+    closeText:SetText("x")
+    close:SetScript("OnEnter", function() SetColor(closeText, C.red) end)
+    close:SetScript("OnLeave", function() SetColor(closeText, C.muted) end)
+    close:SetScript("OnClick", function() f:Hide() end)
+
+    Text(f, "JFS_FontSmall", 20, -58, "Fishing bind")
+
+    -- Key box: click it, then press the key to use.
+    local box = CreateFrame("Button", nil, f)
+    box:SetPoint("TOPLEFT", 20, -78)
+    box:SetSize(240, 28)
+    AddBox(box, C.surface, C.border)
+    local boxText = box:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    boxText:SetPoint("CENTER")
+    local capturing = false
+
+    local startBtn, clearBtn
+
+    local function Refresh()
+        if capturing then
+            boxText:SetText("Press a key...")
+            SetColor(boxText, C.accent)
+        else
+            boxText:SetText(Module():GetKeyText())
+            SetColor(boxText, C.text)
+        end
+        local active = Module():IsActive()
+        startBtn:SetText(active and "Stop" or "Start")
+        clearBtn:SetEnabled(true)
+        RestyleButton(startBtn, false)
+        RestyleButton(clearBtn, false)
+    end
+
+    local function EndCapture()
+        if not capturing then return end
+        capturing = false
+        box:EnableKeyboard(false)
+        Fill(box.boxBorder, C.border)
+        Refresh()
+    end
+
+    local function BeginCapture()
+        if ns:IsCombatLocked() then return end
+        capturing = true
+        box:EnableKeyboard(true)
+        box:SetPropagateKeyboardInput(false)   -- the pressed key is recorded, not used by the game
+        Fill(box.boxBorder, C.accent)
+        Refresh()
+    end
+
+    box:SetScript("OnClick", function()
+        if capturing then EndCapture() else BeginCapture() end
+    end)
+    box:SetScript("OnEnter", function(self) if not capturing then Fill(self.boxBorder, C.accent) end end)
+    box:SetScript("OnLeave", function(self) if not capturing then Fill(self.boxBorder, C.border) end end)
+    box:SetScript("OnKeyDown", function(_, key)
+        if key == "ESCAPE" then
+            EndCapture()          -- cancels the capture only; the key press is consumed
+            return
+        end
+        if MODIFIER_KEYS[key] then return end
+        local combo = (IsAltKeyDown() and "ALT-" or "")
+            .. (IsControlKeyDown() and "CTRL-" or "")
+            .. (IsShiftKeyDown() and "SHIFT-" or "")
+            .. key
+        EndCapture()
+        Module():SetKey(combo)
+    end)
+
+    startBtn = CreateButton(f, "Start", 20, -122, 116, 28, function()
+        local m = Module()
+        if m:IsActive() then m:Stop() else m:Start() end
+        Refresh()
+    end, true)
+    clearBtn = CreateButton(f, "Clear", 144, -122, 116, 28, function()
+        EndCapture()
+        Module():ClearKey()
+        Refresh()
+    end)
+
+    f:SetScript("OnShow", Refresh)
+    f:SetScript("OnHide", EndCapture)
+    f:RegisterEvent("PLAYER_REGEN_DISABLED")
+    f:SetScript("OnEvent", EndCapture)
+    Module().onChange = function() if f:IsShown() then Refresh() end end
+    return f
+end
+
+function ns:ToggleFishingMenu()
+    if fishingFrame and fishingFrame:IsShown() then
+        fishingFrame:Hide()
+        return
+    end
+    if ns:IsCombatLocked() then
+        ns:Print("Jackie's Forever Suite can't be opened in combat.")
+        return
+    end
+    if not fishingFrame then BuildFishingWindow() end
+    fishingFrame:Show()
+end
+
 SLASH_JACKIESFOREVERSUITE1 = "/reindeer"
 SLASH_JACKIESFOREVERSUITE2 = "/jfs"
-SlashCmdList["JACKIESFOREVERSUITE"] = function()
-    ns:ToggleSettings()
+SlashCmdList["JACKIESFOREVERSUITE"] = function(msg)
+    if strlower(strtrim(msg or "")) == "fishing" then
+        ns:ToggleFishingMenu()
+    else
+        ns:ToggleSettings()
+    end
 end
 
 -- Welcome line on each fresh login (not after a /reload).

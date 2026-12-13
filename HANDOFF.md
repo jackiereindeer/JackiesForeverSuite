@@ -1,6 +1,6 @@
 # JackiesForeverSuite - Handoff Document
 
-Updated 2026-12-12, end of session 9 (sessions 2 to 9 all happened on 2026-12-12). Read this fully before touching anything. Session 9 added the World Map flight path pins (section 5f) and the Spells I Can Learn spellbook tab (section 5g). Sessions up to 9 are committed locally and not pushed. `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini, never commit it. **Another chat session may have left uncommitted work in the tree** (a `BetterFishing` module, settings page and World Map pin changes were present at the end of session 9). It is not described here. Run `git status` first and ask the user before committing anything you did not write.
+Updated 2026-12-12, end of session 10 (sessions 2 to 10 all happened on 2026-12-12). Read this fully before touching anything. Session 10 added the BetterFishing module and the `/jfs fishing` window (section 5h). Session 9 added the World Map flight path pins (section 5f) and the Spells I Can Learn spellbook tab (section 5g). Everything is committed locally and nothing is pushed. `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini, never commit it. **Uncommitted work from another chat session may still be in the tree**: edits to `Modules/WorldMap.lua` and `tools/check-lua.js` (it adds `SLASH_JFSMAP1`) are not described here and were deliberately left out of the session 10 commit. Run `git status` first and ask the user before committing anything you did not write.
 
 ## 0. How to trust this document
 
@@ -11,7 +11,7 @@ Earlier handoffs were rewritten by several different AI sessions in a row, and s
 - **[old]** Carried over from earlier handoffs. Not re-checked in session 5. Treat as a lead, verify before relying on it.
 - **[untested]** Written and deployed, never seen working in the game.
 
-Nothing can be run here: there is no WoW and no Lua interpreter. What does exist (session 5): a **syntax and typo checker**, `tools/check-lua.js` (section 4). It parses every Lua file, reports accidental globals and locals used before they are declared. All 15 files passed after the last edit (session 6). That proves the files parse. It does not prove they work.
+Nothing can be run here: there is no WoW and no Lua interpreter. What does exist (session 5): a **syntax and typo checker**, `tools/check-lua.js` (section 4). It parses every Lua file, reports accidental globals and locals used before they are declared. All files passed after the last edit (session 10). That proves the files parse. It does not prove they work.
 
 ---
 
@@ -27,9 +27,10 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 - Session 6: the Seal Twister Echo icon row, written from a spec the user planned with a Gemini agent. See section 5b.
 - Session 7: Macros page rebuilt (8 macro types, rank flyout, Highest Rank button) and a Cooldown Combo pop-out window, from two Gemini-written specs. See section 5c.
 - Session 8: Quest Items Sparkle option on the QoL page (section 5d) and the DoT Calculator module (section 5e), both from Gemini-written specs.
-- Session 9 (this one): World Map known/unknown flight paths (section 5f) and the Spells I Can Learn spellbook tab (section 5g). The tab was written, tested by the user in game, then restyled twice from their screenshots.
+- Session 9: World Map known/unknown flight paths (section 5f) and the Spells I Can Learn spellbook tab (section 5g). The tab was written, tested by the user in game, then restyled twice from their screenshots.
+- Session 10 (this one): BetterFishing, one key that casts Fishing and then interacts with the bobber, with a small `/jfs fishing` window (section 5h). Written from a user-supplied spec; nothing about it has run in game yet.
 
-Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, TrainingTab, CastBar, FutureHooks (placeholder). The settings window opens with `/jfs` (advertised) or `/reindeer` (still works, deliberately no longer mentioned anywhere, see section 5). It refuses to open in combat but can always be closed.
+Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, BetterFishing, TrainingTab, CastBar, FutureHooks (placeholder). The settings window opens with `/jfs` (advertised) or `/reindeer` (still works, deliberately no longer mentioned anywhere, see section 5). It refuses to open in combat but can always be closed.
 
 The client is a modern retail-style engine (`NineSlice`, `MainActionBar`, `C_Spell`, `C_UnitAuras`) with Classic-era content [old]. `PlayerFrame` etc. use modern frame names with older spells.
 
@@ -172,6 +173,19 @@ Files: `Modules/TrainingTab.lua`, `Core/TrainingData.lua` (generated, 9 classes,
 - **Updates:** `QueueRefresh` (0.1 s fold) on panel show, `PLAYER_LEVEL_UP` (level taken from the event arg, since `UnitLevel` lags), `SPELLS_CHANGED`, `UPDATE_FACTION`, `SPELL_DATA_LOAD_RESULT` (these three through pcall), and `OnEnable`. Rows rebuild only while the panel is shown. No `OnUpdate`.
 - **Unverified:** the panel and tab placement, whether `UPDATE_FACTION` and `SPELL_DATA_LOAD_RESULT` exist here, rank text from `C_Spell.GetSpellSubtext`, tooltips via `GameTooltip:SetSpellByID`, whether both tabs (ours and WhatsTraining's) coexist cleanly. Spells whose info is not loaded are skipped until `SPELL_DATA_LOAD_RESULT`.
 
+### 5h. BetterFishing and the `/jfs fishing` window (session 10) [code, untested in game]
+Files: `Modules/BetterFishing.lua` (toc, after DotCalculator), `ns.defaults.betterFishing` in `Config.lua`, and the window code (`BuildFishingWindow`, `ns:ToggleFishingMenu`) just above the slash command in `Core/UI.lua`. The slash handler now takes the message: `/jfs fishing` opens the window, anything else opens the settings as before. There is no page in the main settings window and no on/off setting; fishing is only active between Start and Stop.
+- **Defaults:** `key = ""` (saved key string such as `SPACE` or `CTRL-F`, empty means none) and `softInteract = true`. Whether fishing is active is never saved, so a `/reload` always starts with it off.
+- **Window** (`JFSFishingFrame`, 280x160): movable, clamped, Esc closes (`UISpecialFrames`), refuses to open in combat, closing is always allowed. A "Fishing bind" label, a key box below it, then Start/Stop (primary button) and Clear. Labels are terse on purpose.
+- **Key capture:** click the box, the next key press is recorded (`EnableKeyboard`, `SetPropagateKeyboardInput(false)` for the duration). Modifier-only presses are ignored, Alt/Ctrl/Shift prefixes are added in the order `ALT-CTRL-SHIFT-`. Escape cancels the capture only: the press is consumed, keyboard is switched back off, and Esc then closes the window as normal on the next press. Capture also ends when the window hides or combat starts. Keyboard only, no mouse buttons.
+- **One key, two actions:** with fishing on and out of combat, the saved key is an override binding with priority. While idle it is `SetOverrideBindingClick` to `JFSFishingCastButton` (a `SecureActionButtonTemplate`, `type=spell`, spell = the Fishing name). While the player's Fishing channel runs it is `SetOverrideBinding(..., "INTERACTTARGET")`. The channel is read from `UNIT_SPELLCAST_CHANNEL_START/STOP` (player only, registered only while fishing is on) plus `UnitChannelInfo`. Stop events set bobber-out to false directly because `UnitChannelInfo` may still report the old channel inside the stop event. Nothing clicks or reels in automatically: each action needs a real key press.
+- **Owner frame and release:** all bindings belong to `JFSFishingOwner`, a `SecureHandlerStateTemplate` frame. A state driver `[combat] 1; 0` runs `self:ClearBindings()` the moment combat starts (insecure code cannot change bindings in combat, so a `PLAYER_REGEN_DISABLED` handler alone might be too late). Stop, Clear and entering combat all release the key so Spacebar jumps again. Entering combat also stops fishing (`Stop("combat")`, prints "Fishing stopped: combat."): the user starts it again after combat so a key never silently turns back into a cast. Any release that had to wait for combat finishes on `PLAYER_REGEN_ENABLED`.
+- **Soft interact CVar:** `SoftTargetInteract` is set to `"3"` while fishing (so the bobber can be picked), only if `GetCVar` returns a readable value. The previous value is saved in `db.betterFishing.cvarBackup` before the first change and restored on Stop, only out of combat. `OnInit` and `OnEnable` also restore it when fishing is not active, which repairs a crash or a `/reload` while fishing. `softInteract = false` leaves the CVar alone.
+- **Fishing name:** looked up with `C_Spell.GetSpellInfo` on spell IDs 131474 then 7620 (retail and classic-era), falling back to the English "Fishing". The channel check compares by this name. "Learned" is `C_Spell.GetSpellInfo(name) ~= nil` (same pattern as Seal Twister).
+- **Public API** on the module (used by the window): `IsActive`, `GetKey`, `GetKeyText` (maps `SPACE` to "Spacebar"), `SetKey`, `Start`, `Stop(reason)`, `ClearKey`, and the callback `BetterFishing.onChange` that the window sets.
+- **Checked in this client's files [code]:** `INTERACTTARGET` is used as an override binding by the installed Polestar addon, and `BINDING_NAME_INTERACTTARGET` exists. The `SoftTargetInteract` CVar name appears in Leatrix_Plus (value 3 noted there).
+- **Unverified [untested]:** that `INTERACTTARGET` actually picks the bobber with the CVar at 3 (the user was told the CVar might also need the interact range or arc CVars); that the secure state-driver clear works here; that `UnitChannelInfo("player")` returns the Fishing channel by that name; that the secure cast button fires once on key down or up (`RegisterForClicks("AnyUp", "AnyDown")`, as Blizzard's buttons do); the exact `GetFishingName` result; window look and Esc handling during capture.
+
 ### Other design facts still in force
 See section 8 (decisions). Tunables in `DarkUI.lua` [code]: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `BAR_GAP_FRAMES` = MultiBarBottomLeft, MultiBarBottomRight, StanceBar, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`.
 
@@ -270,7 +284,7 @@ Core/BuffCatalog.lua        per-class buff list (44 entries use a group)
 Core/TrainingData.lua       generated class trainer table (spell ID, level, cost, prerequisites) and trainer factions
 Core/UI.lua                 settings window, /jfs, /reindeer, login message, Blizzard options panel button
 Media/                      Poppins-Regular.ttf, Poppins-SemiBold.ttf, OFL.txt, RoundBar.tga (cast/swing bars), Round.tga (settings window corners)
-Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, TrainingTab, CastBar, FutureHooks
+Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, BetterFishing, TrainingTab, CastBar, FutureHooks
 ```
 Repo root also holds `HANDOFF.md`, `LICENSE`, `Branding/`, `tools/`, `.gitignore`. Load order is the `.toc` order (Init, Config, BuffCatalog, TrainingData, UI, then modules; `TrainingData` must load before `TrainingTab`).
 
@@ -287,6 +301,7 @@ darkUI = { enabled = true, color = {0.18, 0.18, 0.22}, flatBars = true, classPor
 buffReminders = { enabled = true, iconSize = 44, point = "CENTER", relPoint = "CENTER", x = 0, y = 120, classBuffs = {} },
 swingTimer = { darkStyle = true, style = "dark", color = {0.68, 0.16, 0.16} },
 sealTwister = { enabled = true, requireTalent = false, glowThreshold = 3, redFlash = false },
+betterFishing = { key = "", softInteract = true },
 castBar = { enabled = true, unlocked = false, style = "classic", showLatency = true,
     color = {0.95, 0.75, 0.15}, point = "CENTER", relPoint = "CENTER", x = 0, y = -180 },
 windowMover = { enabled = true }, macroMaker = { perCharacter = true, afterCreate = "cursor" },
@@ -314,6 +329,7 @@ Session 4 player frame geometry from `/run` readouts: `PlayerFrame_GetHealthBarC
 - Implied only: the action bar combat fix (user never reported the bars vanishing again).
 
 ### Untested in game (written, deployed, never confirmed) [untested]
+Session 10: all of section 5h (the window and key capture, the cast on the saved key, the switch to `INTERACTTARGET` while the bobber is out, release on Stop, Clear and combat, the CVar backup and restore). The user said "ok cool" after the summary but had not run it yet.
 Session 9: section 5f (flight path pins, taxi refresh, possible doubled pins) and the remaining unverified parts of 5g (Honored discount, rank text, level-up refresh, Revered/Exalted discount). The user did see the tab open, list Available Now, and the Total line, and called it good.
 Session 8: all of section 5e (the module has never run: nameplate bar lookup, tick learning from the combat log, whether `COMBAT_LOG_EVENT_UNFILTERED` is readable or secret in this client, `HARMFUL|PLAYER` aura filter, block placement and clamping, skull, settings page). Also section 5d beyond the CVar reading 1 (sparkles visible on quest objects, restore on untick, combat deferral, whether a full restart is needed).
 Session 7: all of section 5c (rank flyout and whether ranks exist, Highest Rank button, Help/Harm and Named Target gating, Put on cursor, combo window rows and trash buttons, bag item list, GCD warning, button look).
@@ -351,6 +367,7 @@ Observed in sessions [old unless marked]:
 
 ## 12. Next steps
 
+0d. **BetterFishing:** the user does a full game restart (new `.lua` file), runs `/jfs fishing`, binds Spacebar, starts fishing at water, casts and loots on the same key, then clicks Stop and confirms Spacebar jumps; also pulls a mob while fishing and confirms Space jumps and the button reads Start. If the bobber is not interacted with, try the `SoftTargetInteractRange` and `SoftTargetInteractArc` CVars, or read `UnitChannelInfo("player")` during a cast with `/run print(UnitChannelInfo("player"))`. If the key casts twice, change the `RegisterForClicks` line in `EnsureFrames`. Check BugSack and the `ADDON_ACTION_BLOCKED` popup for `JFSFishingOwner`.
 0c. **Spells I Can Learn tab:** user-confirmed working. Still to check: the cost with and without Honored, a level-up while the panel is open, and BugSack. Ideas the user has not asked for: a total for Coming Soon and Later, rounded corners to match the settings window, a Collapse button per section.
 0b. **DoT Calculator:** the user restarts the game, lets a DoT tick, runs `/jfsdot` and reports the output (bars found, learned spells, estimate). If the nameplate bar is not found, get the real path with `/fstack` on a nameplate and fix `ResolvePlateBar`. If nothing is learned, check whether the combat log returns secret values (`/run print(issecretvalue and issecretvalue(select(2, CombatLogGetCurrentEventInfo())))` after a combat event).
 0a. **Macros:** the user /reloads and checks section 5c. If the rank flyout never shows, run a readout of `C_SpellBook.GetSpellBookItemInfo(...).subName` for a spell with ranks. If the GCD warning never fires, check `/run print(GetSpellBaseCooldown(<spellID>))`. If the item list is empty, check `C_Item.GetItemSpell`.

@@ -20,6 +20,7 @@ Modules\MacroMaker.lua
 Modules\SwingTimer.lua
 Modules\SealTwister.lua
 Modules\DotCalculator.lua
+Modules\BetterFishing.lua
 Modules\TrainingTab.lua
 Modules\CastBar.lua
 Modules\FutureHooks.lua
