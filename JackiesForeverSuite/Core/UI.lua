@@ -2200,18 +2200,30 @@ local function BuildSettingsWindow()
     return mainFrame
 end
 
+-- Asked for during combat: the window opens as soon as combat ends.
+local openAfterCombat = false
+
 function ns:ToggleSettings()
-    -- Closing is always allowed; opening is blocked during combat.
+    -- Closing is always allowed; opening waits for combat to end.
     if mainFrame and mainFrame:IsShown() then
         mainFrame:Hide()
         return
     end
     if ns:IsCombatLocked() then
-        ns:Print("Jackie's Forever Suite can't be opened in combat.")
+        openAfterCombat = true
+        ns:Print("Jackie's Forever Suite will open when combat ends.")
         return
     end
     BuildSettingsWindow():Show()
 end
+
+ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+    if not openAfterCombat then return end
+    openAfterCombat = false
+    if not ns:IsCombatLocked() then
+        BuildSettingsWindow():Show()
+    end
+end)
 
 ----------------------------------------------------------------------
 -- Fishing menu (/jfs fishing): a small window with a key box and Start/Clear.

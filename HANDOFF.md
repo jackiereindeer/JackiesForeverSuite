@@ -189,6 +189,9 @@ Sidebar button "Quick Keybind" in `Core/UI.lua`, above Reload UI. Does what Bliz
 ### Tracker bar short numbers (session 13) [code, untested]
 `ShortNumber` in `TrackerBar.lua`: numbers over 999 show one decimal with k or m (3150 -> 3.2k, 1250000 -> 1.3m), rounded by hand because printf rounds 3.15 down. Used for every value, remaining amount and per-hour rate in all four modes; level and PvP rank numbers are unchanged.
 
+### /jfs in combat opens after combat (session 13) [code, untested]
+User request: `ns:ToggleSettings` no longer refuses in combat. It prints "Jackie's Forever Suite will open when combat ends." and sets `openAfterCombat`; a `PLAYER_REGEN_ENABLED` handler in `Core/UI.lua` then opens the window. Closing is still always allowed. `/jfs fishing` and Quick Keybind still refuse in combat (not asked).
+
 ### Tracker session survives /reload (session 13) [code, untested]
 The user asked that XP/Hour persist through /reload but not logout. `ns.session` (Core/Init.lua: `JackiesForeverSuiteDB._session`, rebuilt only when `PLAYER_ENTERING_WORLD` says initial login and not reload) already kept `sessionStart` (a `GetTime()` value, which keeps counting through a reload). The XP, rep, honor and rank point totals were plain locals reset to 0 by a reload; they now live in `ns.session.tracker` (`Totals()` in `TrackerBar.lua`). "Reset Session Timer" still zeroes both.
 
