@@ -46,7 +46,7 @@ local BUCKETS = {
 local GOLD, SILVER, COPPER = "|cffa8740b", "|cff6e6e78", "|cffa65a32"
 local RANK_COLOR = "|cff7a4e43"
 
-local panel, tabButton, bookTab, scroll, content, titleText, discountText
+local panel, tabButton, scroll, content, titleText, discountText
 local headers, rows = {}, {}
 local book
 local attached = false
@@ -430,12 +430,13 @@ local function ClosePanel()
     if panel then panel:Hide() end
 end
 
-local function OpenPanel()
-    if panel then panel:Show() end
+local function TogglePanel()
+    if not panel then return end
+    panel:SetShown(not panel:IsShown())
 end
 
--- Tabs are candy buttons; the active one turns into a cream pill with dark
--- red text, like the selected page in the settings window.
+-- The tab is a candy button; while the panel is open it turns into a cream
+-- pill with dark red text, like the selected page in the settings window.
 local function StyleTab(button, active)
     button.activeEdge:SetShown(active)
     button.activeFill:SetShown(active)
@@ -447,9 +448,7 @@ local function StyleTab(button, active)
 end
 
 local function StyleTabs()
-    local open = panel:IsShown()
-    StyleTab(tabButton, open)
-    StyleTab(bookTab, not open)
+    StyleTab(tabButton, panel:IsShown())
 end
 
 -- isActive() says whether this tab's page is the one showing.
@@ -469,7 +468,6 @@ end
 
 local function ShowTabs(shown)
     tabButton:SetShown(shown)
-    bookTab:SetShown(shown)
 end
 
 local function BuildFrames()
@@ -549,12 +547,9 @@ local function BuildFrames()
         GameTooltip:Hide()
     end)
 
-    -- Two tabs under the bottom right of the spellbook: the normal spellbook
-    -- and ours. Clicking a tab shows its page; it never toggles.
-    tabButton = MakeTab("Spells I Can Learn", 170, OpenPanel, function() return panel:IsShown() end)
+    -- Our tab under the bottom right of the spellbook; it opens and closes the panel.
+    tabButton = MakeTab("Spells I Can Learn", 170, TogglePanel, function() return panel:IsShown() end)
     tabButton:SetPoint("TOPRIGHT", PlayerSpellsFrame, "BOTTOMRIGHT", -24, 2)
-    bookTab = MakeTab("Spellbook", 120, ClosePanel, function() return not panel:IsShown() end)
-    bookTab:SetPoint("RIGHT", tabButton, "LEFT", -8, 0)
     StyleTabs()
     ShowTabs(book:IsVisible())
 end

@@ -289,7 +289,20 @@ local function BuildReminderButton(i)
     return btn
 end
 
+local function IsDead()
+    return UnitIsDeadOrGhost ~= nil and ns:SafeValue(UnitIsDeadOrGhost("player")) == true
+end
+
+-- Transparency may change during combat (Show and Hide may not), so dying
+-- mid-fight makes the icons invisible at once; UpdateState hides them for
+-- real once combat ends.
+local function ApplyDeadAlpha()
+    local alpha = IsDead() and 0 or 1
+    for _, btn in ipairs(buttons) do btn:SetAlpha(alpha) end
+end
+
 function BuffReminders:UpdateState()
+    ApplyDeadAlpha()
     -- The icons are secure buttons, which can't be changed during combat.
     if ns:IsCombatLocked() then
         pendingUpdate = true
@@ -298,7 +311,8 @@ function BuffReminders:UpdateState()
     pendingUpdate = false
 
     local db = ns:GetDB().buffReminders
-    local missing = db.enabled and GetMissingBuffs() or {}
+    -- No reminders while dead or a ghost.
+    local missing = (db.enabled and not IsDead()) and GetMissingBuffs() or {}
 
     -- One icon per missing buff, in a row centered on the anchor.
     local size = db.iconSize
@@ -340,3 +354,9 @@ ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
         BuffReminders:UpdateState()
     end
 end)
+
+-- Dying, releasing, resurrecting and leaving ghost form.
+local function OnLifeChange() BuffReminders:UpdateState() end
+ns:RegisterEvent("PLAYER_DEAD", OnLifeChange)
+ns:RegisterEvent("PLAYER_ALIVE", OnLifeChange)
+ns:RegisterEvent("PLAYER_UNGHOST", OnLifeChange)
