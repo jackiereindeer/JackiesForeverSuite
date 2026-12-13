@@ -378,4 +378,206 @@ Observed in sessions [old unless marked]:
 4. Ask the user which modules are still "not working" (QoL, WorldMap, WindowMover were never debugged), and whether to fix or remove the World Map "Reveal" checkbox, which does nothing.
 5. Finish CurseForge: find out why the upload failed (ask for the Network tab response), rebuild the zip from the current repo, and make a v0.1.1 GitHub release so friends get the new look. Both need the user's go-ahead.
 6. Optional ideas the user has not asked for: class color strip on target/focus frames; a custom swing timer; making the nav buttons and segmented controls rounded; recoloring the logo to the new coral.
+7. End each turn by offering 2-3 directions.### 5e. World Map pins (session 9) [code, user confirmed pins show; sizes seen not confirmed]
+Files: `Modules/WorldMap.lua` only (config and UI unchanged: `showFlightMasters`, `showDungeons`, `showTransport` already existed with checkboxes on page 2).
+- **Flight pins:** `C_TaxiMap.GetTaxiNodesForMap`. `isUndiscovered` gives known/unknown (unknown = dim gray). Other-faction nodes are drawn too, tinted red, tooltip "Other Faction | Horde". A zone map also returns nodes from the whole continent, so only nodes with x and y inside 0 to 1 are drawn. Tooltip subtext: "Known/Unknown Flight Path | Faction".
+- **Layering (the real cause of "missing" Booty Bay, Grom'gol, Sepulcher):** Blizzard pins start near frame level 2000 and town icons and quest icons sit there, so our level-4 pins were covered. `PinLevel()` asks `WorldMapFrame:GetPinFrameLevelsManager()` for the first level above `PIN_FRAME_LEVEL_SUPER_TRACKED_QUEST` (fallback 4000), so our pins draw over quest icons. Unknown layer names silently fall back to level 2000 in Blizzard code, so the code checks `mgr.definitions[layer]` first.
+- **Sizes:** `FLIGHT_PIN_SIZE = 22`, `INSTANCE_PIN_SIZE = 34`, transport 14.
+- **Instances:** API entrances (`GetDungeonEntrancesForMap`) list only dungeons here; they show the `description` as a third tooltip line. Raids come from the static `DUNGEON_PINS` table (no level range exists in the API). Live Forever raids (from Warcraft Tavern guides, December 2026): Barrow Deeps 10p (Mount Hyjal 70,62; Winterspring 51,47; third entrance is a portal inside Blackmaw Hold, no overworld pin), Hyjal Summit 20p (Mount Hyjal 89,32), Onyxia's Lair 40p (Dustwallow 52,77). Classic raids not in Forever (Zul'Gurub, Molten Core) were removed. Raid pins show "Raid | 10-player" through the `size` field.
+- **Mount Hyjal map ID is unconfirmed:** `NAMED_MAP_PINS` matches it by name once (`ResolveNamedMaps` scans `C_Map.GetMapInfo` ids 1 to 3000) and merges into `DUNGEON_PINS`. If its pins do not show, find the real ID with `/run print(C_Map.GetBestMapForUnit("player"))` while standing in Hyjal. [untested]
+- **Events:** `TAXIMAP_OPENED` and `TAXI_NODE_STATUS_CHANGED` through pcall, coalesced by `QueueRefresh` (0.1 s). Pins are cleared on map `OnHide` and at the start of each `Refresh`. No combat check (own unprotected frames). `WORLD_MAP_OPEN` is not a retail event and was not used.
+- **Other installed addon with Forever data:** `ForeverDungeonJournal` (`Data/DungeonEntrances.lua` has dungeon entrance mapID, x, y; `Systems/Raids.lua` has raid names, sizes, bosses). **Several of our static dungeon coordinates disagree with it** (for example Dalaran 0.20,0.84 here vs 0.085,0.593; Drowned City 0.35,0.30 vs 0.214,0.279; Alcaz 0.77,0.17 vs 0.753,0.141; Shaper's Terrace 0.62,0.32 vs 0.481,0.061). Blackmaw Hold was corrected to 0.386,0.332. The rest are not fixed yet.
+
+### Other design facts still in force
+See section 8 (decisions). Tunables in `DarkUI.lua` [code]: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `BAR_GAP_FRAMES` = MultiBarBottomLeft, MultiBarBottomRight, StanceBar, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`.
+
+---
+
+## 6. Sharing and release status
+
+### Done [user + code]
+- **License:** MIT, file `LICENSE` at the repo root and a copy in `JackiesForeverSuite/LICENSE` (so it ships in the zip). Copyright line says "JackieReindeer" (a guess; the user was told and can change it). Poppins stays under its own OFL (`Media/OFL.txt`); the MIT file says so.
+- **Copied-code scan:** every 3-line run of our 14 Lua files compared against 3,894 Lua/XML files in the other installed addons. Six matches, all generic WoW boilerplate (`SetMovable/EnableMouse/RegisterForDrag`, a `m:ss` formatter, a tooltip `OnEnter`). Limits: exact-match only (renamed or reworded copies are missed), and only addons installed on this machine. The origin of the session 1 baseline code is unknown.
+- **GitHub release v0.1.0:** https://github.com/jackiereindeer/JackiesForeverSuite/releases/tag/v0.1.0 with the zip attached. **The zip was built before the settings restyle and the review fixes**, so friends who download it get the older dark rose settings window and the unreviewed code. A new release (v0.1.1 or similar) is needed to share the new look. Build it like this: copy `JackiesForeverSuite` to a staging folder excluding `CLAUDE.md` and `NOTES.md`, `Compress-Archive` it so the top-level folder is `JackiesForeverSuite`, then `gh release create` (needs the user's go-ahead: it publishes). The repo is public.
+- **Logo:** `Branding/jfs-logo-400.png`, 400x400, rose "J" in Poppins SemiBold on charcoal with a thin rounded frame, drawn in code. It still uses the old rose accent, not the new coral; the user did not complain.
+
+### CurseForge (in progress, user is doing it by hand)
+Research summary [from CurseForge's own pages, read in session 5; summaries, not legal advice]:
+- Anyone adult can make an author account (authors.curseforge.com); no application. Uploads go to moderator review (minutes to three workdays).
+- No rule against AI-made addons and no AI disclosure rule, except a visible note on AI-edited showcase images that could mislead. Terms forbid copying code or design from other CurseForge mods, require that you own or have the rights to the work, and give Overwolf a hosting/distribution license.
+- No external download links; donation/personal links only at the bottom of the description. Name must not contain the game name or version numbers (our name has "Forever" in it; unknown whether that counts as a game name, rename if rejected). Common rejections: generic description, bad logo (must be 400x400, not webp, not a solid color).
+- Other addons for the Forever client (interface 16001) are already on CurseForge (Thicc UI, FlareUI, XE QoL Forever), so the client is supported.
+- Upload API exists (token in the `X-Api-Token` header, `POST /api/projects/{id}/upload-file`), but the project must be created by hand first and a token must come from the user. Not used. Do not handle the user's token; they decided to skip it.
+- User choices on the project form [user]: license **MIT**, distribution **Allow distribution to 3rd party**.
+- **Unresolved:** the file upload failed with "Error uploading file". Cause unknown. Suggestions given: pick a game version first, make sure the project was created, retry/refresh, other browser, check the Network tab. The user did not report back before the session moved on. File to upload: `C:\Users\braej\Documents\JackiesForeverSuite-v0.1.0.zip` (old UI; rebuild from the repo before a real CurseForge upload).
+
+---
+
+## 7. Review pass (session 5): what changed and what was NOT changed
+
+### Changed [code; untested in game, syntax-checked only]
+| File | Change | Why |
+|---|---|---|
+| `Core/Init.lua` | Event handlers and module `OnInit`/`OnEnable` run through `pcall` and report to the normal error handler; modules start in registration order (`ipairs` over an ordered list instead of `pairs`). | One error used to stop every handler and module after it. `pairs` order was arbitrary. |
+| `Modules/MacroMaker.lua` | `PickMacroName` finds a free name or the macro that already casts this spell, adding a digit if two spells share their first 16 letters. Names are cut at a letter edge (`CutAtLetterEdge`). | Real bug: "Greater Blessing of Kings" and "...of Might" both became `@Greater Blessin`, so the second click reused the first macro and cast the wrong spell. Byte cuts could split a multi-byte letter on non-English clients. |
+| `Modules/TrackerBar.lua` | Completed-quest XP cached (recalculated on `QUEST_LOG_UPDATE`, `PLAYER_XP_UPDATE`, level-up, or after 10 s). Fonts and textures set only when settings change. `RequestTimePlayed` asked once per game session. `PLAYER_LEVEL_UP` resets the level timer. Reputation mode with no faction clears stale text. | The one-second ticker re-walked the quest log, reset 7 fonts and 3 textures every second. `OnEnable` runs after every loading screen, so `/played` could print to chat on every zone. |
+| `Modules/CastBar.lua` | Bar range set once per cast (`SyncRange`), cast text updated every 0.05 s (`TEXT_INTERVAL`). | `string.format` ran every frame (garbage). |
+| `Modules/DarkUI.lua` | `QueueApplyAll`: `ADDON_LOADED` and later loading screens fold into one run 0.5 s after the last request (first `OnEnable` still applies immediately). | `ApplyAll` ran once per loaded addon (about 60 times at login). |
+| `Modules/BuffReminders.lua` | Catalog lookup indexed by name (`entryIndex`); `UNIT_AURA` coalesced with a 0.15 s timer. | Linear searches repeated per aura event. Side effect: the reminder appears up to 0.15 s later. |
+| `Core/UI.lua` | Sliders no longer call their setter when they are moved to show the saved value on open (`syncing` flag). Dragging the Bar Color wheel saves immediately but restyles once (50 ms debounce). | Opening a page re-saved and re-applied every slider setting. The wheel fired a full restyle dozens of times a second. |
+| `Modules/WorldMap.lua` | Hook on `WorldMapFrame.OnMapChanged` only if that method exists. | A missing method would error on every load. |
+
+### Noticed, NOT changed (mention to the user if relevant)
+- **World Map "Reveal Unexplored Areas & Map Art" does nothing:** `revealMap` is only read as a condition for tinting (`WorldMap.lua` line ~101). No reveal code exists. The checkbox is misleading. [code]
+- **QoL forces game settings back:** `QoL:ApplyCVars` sets `ffxGlow` and `ffxDrunk` to 1 every login when those options are off, overriding what the player set elsewhere; `ffxDeath` and `ffxNether` are set to 0 when on but never restored. [code]
+- **Auto-sell skips the reagent bag** (`for bag = 0, NUM_BAG_SLOTS or 4`). [code]
+- **Window Mover Shift+right-click reset** calls Blizzard's `UpdateUIPanelPositions` from addon code, a possible taint source (flagged since session 4). [code]
+- Honor cap is hard-coded 25000 in the tracker. `Config.lua` has an unused `future` table. The chat print prefix color is still purple (`9966ff`) and does not match the new palette. The `.toc` says Version 1.0.0 while the release is v0.1.0.
+- `JackiesForeverSuite/CLAUDE.md` is stale: it lists only six modules and says to "return only changed functions" while this project edits files directly.
+- QoL, WorldMap and WindowMover were read in session 5 but never run or debugged. The user's original complaint, "things not working", was never narrowed to specific modules. Ask.
+
+---
+
+## 8. Key decisions (do not re-debate)
+
+Carried from earlier sessions [old]:
+- **Names over spell IDs** for buffs; English catalog. A spell not learned (`C_Spell.GetSpellInfo(name) == nil`) is never reminded. `classBuffs` default is `{}` (merging defaults would resurrect unchecked buffs).
+- **Bar/art removal uses `SetAlpha(0)`, not `Hide()`** (combat-safe).
+- **Rounded outlines are a scaled copy of the button's own atlas** (`GetButtonBorder`); icon outlines are a bigger tinted copy of the icon texture.
+- Micro menu scaling on `MicroMenuContainer`, alignment inside it. "Darkened Bars" = `db.darkUI.enabled`; when off, `GetDarkColor()` returns white so the art is restored. Default bar color `#2E2E38`; the user keeps setting black (there is a Blackout button).
+- **Never guess frame names.** The user runs `/fstack` and sends a screenshot, or a short `/run print(...)` readout. A `/run` over 255 characters is silently cut off.
+- **Verify API behavior from Blizzard's real source** (Gethe mirror, branch `live`): tree `https://api.github.com/repos/Gethe/wow-ui-source/git/trees/live?recursive=1`, files at `raw.githubusercontent.com/Gethe/wow-ui-source/live/<path>`. It tracks retail; this client may differ slightly. Old global functions are not in the generated API docs, so also check with a `/run print(FunctionName)` readout.
+- **Color picker rule:** Blizzard's `ColorPickerFrame` cancels on any mouse press outside its own frames, so helper UI shown with it must be a child of `ColorPickerFrame`. Calling `SetupColorPickerAndShow` again while open re-cancels.
+- **`SetStatusBarTexture` resets a StatusBar's color to white**: always set the color after the texture.
+- **Edit Mode taint rule:** on Edit Mode frames (action bars, `StanceBar`, `MicroMenuContainer`, `MainStatusTrackingBarContainer`, swing timer bars) call `SetPointBase`, `SetScaleBase`, `SetShownBase` when they exist, never the overriding `SetPoint/SetScale/SetShown`. Plain texture and color calls are safe. Broke the main action bar in session 3 (`ADDON_ACTION_BLOCKED ... MainActionBar:SetPointBase()`).
+- BugGrabber errors can be read from `C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\54628131#1\SavedVariables\!BugGrabber.lua` (written on `/reload` or logout). `Logs\taint.log` was empty in this client.
+- **Swing timer is a reskin of Blizzard's bars**, not a custom bar. Blizzard owns position, size and visibility (Edit Mode). `PLAYER_SWING` is readable if a custom bar is ever wanted.
+- **Cast bar replaces Blizzard's by event removal only** (`SetBlizzardBarHidden` unregisters the events; no Show/Hide/SetPoint on Blizzard's frame). Blizzard's `STANDARD_TEXT_FONT` for in-game bars, Poppins only in the settings window.
+- **Window Mover is always on** (forced in `OnInit`), no settings page. Its "keep panels open" feature was deleted because it wrote into `UIPanelWindows` (taint).
+- **Mouseover macro design:** body `#showtooltip` + `/cast [@mouseover,help,nodead][] <Spell>`, name `"@" .. spell` cut to 16, icon `INV_MISC_QUESTIONMARK`; spell list = learned, non-passive, helpful, and has a range. Out of combat only.
+- **Buff groups mean pick-one** (`group` in `BuffCatalog.lua`). Buffs from other players count.
+- **Login message on every fresh login** ("Thanks for using Jackie's Forever Suite! Type /jfs to open the settings."), not after `/reload`.
+- Tracker bar font 15 (migration via `layoutVersion` 4). Class color strip, player frame outline, dividers, dragon: see `DarkUI.lua`.
+
+New in session 5:
+- **Palette:** warm chocolate and coral with candy-red accents, dark theme. Not light (too bright), not wine (read as purple). Moderate rounded corners, not cartoony.
+- **`/reindeer` is a hidden easter egg**: still registered, not shown in the footer, the Blizzard options panel, or any message.
+- **Standing "no" list from the user:** no emojis, no art or AI art, no furry theming, no friendlier wording on labels, no help text.
+- **Chat background uses Blizzard's own functions** and restores the original on turning Darkened Bars off.
+- Review changes favor safety (pcall, caching, debouncing) over restructuring; nothing was rewritten wholesale.
+
+---
+
+## 9. Technical context
+
+### Stack [code]
+Lua 5.1 (WoW flavor), no libraries, no Ace3. Files are mostly CRLF; some (git warned about `CastBar.lua` and `MacroMaker.lua` in session 5; earlier notes also list `BuffCatalog.lua`, `SwingTimer.lua`, `HANDOFF.md`) are LF in the working copy. Git warns about conversion; harmless. Python is not installed; use PowerShell, Bash or Node. `Compress-Archive` in PowerShell 7 writes forward-slash zip paths (checked in session 5).
+
+### File structure (`JackiesForeverSuite/`) [code]
+```
+JackiesForeverSuite.toc     Interface 16001, SavedVariables: JackiesForeverSuiteDB
+THIRD_PARTY.txt             MIT notice for the copied trainer data (must ship, see 5g)
+CLAUDE.md                   project rules (stale, see section 7)
+NOTES.md                    mostly unused checklist
+LICENSE                     MIT
+Core/Init.lua               ns, event bus (pcall protected), module registry (ordered), DB helpers
+Core/Config.lua             ns.defaults
+Core/BuffCatalog.lua        per-class buff list (44 entries use a group)
+Core/TrainingData.lua       generated class trainer table (spell ID, level, cost, prerequisites) and trainer factions
+Core/UI.lua                 settings window, /jfs, /reindeer, login message, Blizzard options panel button
+Media/                      Poppins-Regular.ttf, Poppins-SemiBold.ttf, OFL.txt, RoundBar.tga (cast/swing bars), Round.tga (settings window corners)
+Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, BetterFishing, TrainingTab, CastBar, FutureHooks
+```
+Repo root also holds `HANDOFF.md`, `LICENSE`, `Branding/`, `tools/`, `.gitignore`. Load order is the `.toc` order (Init, Config, BuffCatalog, TrainingData, UI, then modules; `TrainingData` must load before `TrainingTab`).
+
+### Architecture [code]
+`local addonName, ns = ...` in every file. `ns:RegisterEvent(event, fn)`; `ns:RegisterModule(key, table)` (calls `OnInit` on our `ADDON_LOADED` after defaults merge, `OnEnable` on every `PLAYER_ENTERING_WORLD`, which fires after every loading screen, so `OnEnable` must be safe to repeat); `ns:GetDB()`; `ns:IsCombatLocked()`; `ns:SafeValue(v)` (nil if a secret value); `ns:Print(msg)`. `MergeDefaults` fills missing settings from `ns.defaults` without removing unknown keys.
+
+### Defaults (`Core/Config.lua`) [code]
+```lua
+tracker = { enabled = true, mode = "XP", locked = false, layoutVersion = 4, width = 640, height = 30,
+    fontSize = 15, fontOutline = "OUTLINE", texture = "Flat", hideBlizzardXP = true, autoHideMaxXP = false,
+    autoSwitchMaxLevel = false, selectedFaction = "", point = "BOTTOM", relPoint = "BOTTOM", x = 0, y = 45 },
+darkUI = { enabled = true, color = {0.18, 0.18, 0.22}, flatBars = true, classPortraits = true, hideHotkeys = false,
+    hideMacroText = false, hideGryphons = false, classColorFrames = true, eliteDragon = "none" },
+buffReminders = { enabled = true, iconSize = 44, point = "CENTER", relPoint = "CENTER", x = 0, y = 120, classBuffs = {} },
+swingTimer = { darkStyle = true, style = "dark", color = {0.68, 0.16, 0.16} },
+sealTwister = { enabled = true, requireTalent = false, glowThreshold = 3, redFlash = false },
+betterFishing = { key = "", softInteract = true },
+castBar = { enabled = true, unlocked = false, style = "classic", showLatency = true,
+    color = {0.95, 0.75, 0.15}, point = "CENTER", relPoint = "CENTER", x = 0, y = -180 },
+windowMover = { enabled = true }, macroMaker = { perCharacter = true, afterCreate = "cursor" },
+qol = {...}, worldMap = {...}, future = {...unused}
+```
+The user's saved values differ (for example tracker width 900, height 40, cast bar style "rounded", dark UI color often black) [old]. Saved variables file: `...\_forever_\WTF\Account\54628131#1\SavedVariables\JackiesForeverSuite.lua` (rewritten only on `/reload` or logout). **Their "double the default" or "25%" words are relative to what they see on screen; check saved variables before changing a default.**
+
+### Verified frame names (from the user's `/fstack` screenshots) [old]
+Session 1: `MainActionBar` (`.BorderArt`, `.EndCaps`), `ActionButton1-12` (`.IconMask`, `.SlotBackground`, `NormalTexture`), `MicroMenuContainer` > `MicroMenu`, `BagsBar` and bag buttons, `MinimapCluster`, `PlayerSpellsFrame`, `CommunitiesFrame`, `LFGListingFrame`, `CollectionsJournal`, `LegacySystemFrame`, `WorldMapFrame.BorderFrame.NineSlice`, `ObjectiveTrackerFrame`, `BuffFrame.AuraContainer`.
+Session 2: chat (`ChatFrame1Background`, `ChatFrame1EditBox`, `ChatFrame1Tab` with `.ActiveMiddle`/`.Middle`, `ChatFrameChannelButton`, `ChatFrameMenuButton`, `QuickJoinToastButton`), minimap (`MinimapCluster.ZoneTextButton`, `MiniMapMailIcon`, the unnamed day/night child found by atlas `UI-HUD-Minimap-DayCycle`, `LibDBIcon10_*`), player frame (`PlayerFrame.PlayerFrameContainer.FrameTexture`, `PlayerFrame.PlayerFrameContent.PlayerFrameContentMain` with `ManaBarArea`), color picker (`ColorPickerFrame.Content.ColorPicker`, `.Content.HexBox`, `.Footer.OkayButton/CancelButton`).
+Session 3: `StanceButton1` regions (30x30, `NormalTexture` atlas `UI-HUD-ActionBar-IconFrame-AddRow` 35x35 on OVERLAY), swing timer frames `SwingTimerMainHandFrame/OffHandFrame/RangedFrame` (`.Background`, `.Border`, `.StatusBar` with `.Pip`, `.TypeLabel`, `.TimeLabel`, `.barTexture`), `PLAYER_SWING` event (values not secret), macro APIs present (`CreateMacro`, `PickupMacro`, `GetNumMacros`, `C_Spell.IsSpellHelpful`).
+Session 9 (read from the installed WhatsTraining addon, not a screenshot): the spellbook is `PlayerSpellsFrame.SpellBookFrame`, load-on-demand with `Blizzard_PlayerSpells`; the round portrait on the top left of `PlayerSpellsFrame` draws over anything placed there. Native tab system is on the book (`PagedSpellsFrame`, `SearchBox`, `SettingsDropdown`).
+Session 4 player frame geometry from `/run` readouts: `PlayerFrame_GetHealthBarContainer()` 124x15, `ManaBarArea.ManaBar` 124x9 directly under, `FrameTexture` 198x71.
+
+---
+
+## 10. Status: what is confirmed and what is not
+
+### Confirmed by the user [user]
+- Settings window: rounded corners seen, chocolate/coral palette "better", candy-cane stripe and details "cute" (session 5). Footer change, XP text move, chat background: not yet seen.
+- Poppins renders in the settings window (session 3 screenshot).
+- Cast bar works (the Rounded style was the one seen); latency slit shows (30 ms world latency made it a thin sliver).
+- Stance outline "looks much better and persists". Swing timer dark reskin applied ("looks good", textured crimson version since requested, not confirmed). Mouseover Macros page loads and the spell dropdown lists spells.
+- Class color strip behind the player name was seen and liked (shade later raised to 0.85, unconfirmed). Quest XP layer amber on the tracker bar (screenshot).
+- Implied only: the action bar combat fix (user never reported the bars vanishing again).
+
+### Untested in game (written, deployed, never confirmed) [untested]
+Session 10: all of section 5h (the window and key capture, the cast on the saved key, the switch to `INTERACTTARGET` while the bobber is out, release on Stop, Clear and combat, the CVar backup and restore). The user said "ok cool" after the summary but had not run it yet.
+Session 9: section 5f (flight path pins, taxi refresh, possible doubled pins) and the remaining unverified parts of 5g (Honored discount, rank text, level-up refresh, Revered/Exalted discount). The user did see the tab open, list Available Now, and the Total line, and called it good.
+Session 8: all of section 5e (the module has never run: nameplate bar lookup, tick learning from the combat log, whether `COMBAT_LOG_EVENT_UNFILTERED` is readable or secret in this client, `HARMFUL|PLAYER` aura filter, block placement and clamping, skull, settings page). Also section 5d beyond the CVar reading 1 (sparkles visible on quest objects, restore on untick, combat deferral, whether a full restart is needed).
+Session 7: all of section 5c (rank flyout and whether ranks exist, Highest Rank button, Help/Harm and Named Target gating, Put on cursor, combo window rows and trash buttons, bag item list, GCD warning, button look).
+Session 6: Seal Twister on real Echo auras (the icon row itself was seen with `/jfsseal test`; the Settings page controls, glow threshold, red flash and the talent/spec gating were not reported on); `/jfsseal` buff list.
+Session 5: everything in section 7's "Changed" table; the chat background; footer text and bold font; XP bottom text drop; button hover glow; the last palette values exactly as listed (the user saw earlier iterations and the final one only through the stripe/detail request).
+Session 4 visuals (unconfirmed): Classic, Dark Blizzard and Slim cast bar styles; crafting queue timer (depends on `C_TradeSkillUI.GetRemainingRecasts` existing in this client); interrupt look; latency ms text placement; swing timer fill color wheel and styles; player frame outline (8 offset copies), dividers (5 lines), dragon (flip and offsets are guesses); buff icon and reminder outlines (tinted rounded copy); tracker bar dark outline; Window Mover taint fix (needs a clean `!BugGrabber.lua` after play).
+Session 3 and older (unconfirmed): one icon per missing buff, Shift+drag moves the row; pick-one groups on the Buffs tab; `/jfs` combat lock; Mouseover Macros create/cursor/window/duplicate/cast; Bar Color wheel class buttons and Blackout button (fixed three times, last fix unconfirmed); micro menu alignment; mail icon, day/night dial, chat tabs/edit box/side buttons, zone header, LibDBIcon rings; Buffs tab spell icons; escape closes `/reindeer`.
+
+### Removed or abandoned [old]
+Chat background locking via our own texture lock (session 2; replaced in session 5 by Blizzard's own setter). Black square behind bag icons ("honestly its fine"). Stance icon trim and the flat square stance outline. Swing timer as a fully custom bar. The "Windows" settings page and `noAutoClose`. "Cycle Watched Faction" button and two max-level tracker checkboxes (their code and defaults remain).
+
+---
+
+## 11. Preferences and working style
+
+Global rules from the user's `CLAUDE.md` [code, loaded each session]: no emojis; no praise openers; avoid "I think/I feel/I believe", "I'm excited/happy to", the "That's not X, it's Y" frame and "honestly"; no comments on the user's emotional state; no padding; take a clear position when asked and give the strongest counter-argument; honesty first (say "I don't know", own mistakes briefly and wait for confirmation before fixing); a bad idea gets one explanation and an alternative, and after the user insists and confirms it is done with no more commentary; answer first, then explanation; complex steps one at a time; tables only for 4+ items; bold only the single key takeaway; the user is new to coding, so explain terms with analogies; after a finished task offer 2-3 next directions, no tangents mid-task; mention a spotted bug briefly and wait; address them as "you"; contractions and short sentences. Pronouns: use they/them when unknown.
+
+Observed in sessions [old unless marked]:
+- Dictates visual requests loosely ("thicker", "weird rectangle", "like Fortnite", "child like", "too bright"). Interpret, state the interpretation in one line, change one thing, expose one constant to nudge. After two wrong guesses in a row stop and ask for a readout or screenshot.
+- Gets frustrated when a fix does not match what they saw ("you're not listening"). Then stop theorizing, read the real source or get a readout, and name the actual cause.
+- "Is this possible?" means answer and list risks before any code.
+- When unsure ("idk, do whatever you think") pick one, say why in a sentence, and build it. They are fine with that.
+- Session 5: wants plain, step-by-step explanations with no assumed knowledge (they said so bluntly when asking about the license and the installs). One install command per step, in its own code block. Explained legal and licensing topics in everyday words and said they are not legal advice.
+- Ask before downloading anything (the Poppins download in session 2, luaparse in session 5, both explained first). Explain the legality plainly.
+- Interruptions: do the interruption, say you are returning to the original task, finish it. They also message mid-task; read the new message before continuing.
+- Session 5: they asked to be told about permissions ("do you need me to approve anything else"). Answer directly whether they can leave.
+- No pushing to GitHub, no publishing a release, and no commits unless they say so. In session 5 they said "go" to the release, and "commit locally and push it to github" for the final batch. Each of those approvals covered only that action.
+- Dev loop: edit in the repo, deploy with robocopy, give a short summary with "what to check", wait for a screenshot or report. Fresh user language: "cute", "bright", "too modern". Their fursona palette exists as mood context only.
+- Model advice already given: Sonnet 5.5 at Medium effort for coding, Opus only for a bug Sonnet fails twice, fresh chat per bug, send exact error text.
+- Session 5 end [user]: the user also uses a Gemini agent (desktop app) to scope and plan features before bringing them here. Some requests may arrive as Gemini-written prompts or specs. Treat them as the user's request, but check any API, frame or event name in them against the source or a `/run` readout (decision: never guess frame names). A bundle of the addon for Gemini was made as `JackiesForeverSuite_bundle.txt` in the repo root; it is a throwaway upload file, not part of the addon, and must not be committed.
+- Session 5 end [user]: the user wants to be kept in the loop while work happens. Say what you are about to do and what you found in a few short plain sentences between tool calls (no line before every file, no long narration). Name surprises and unverified guesses as they come up, not only in the final summary. Do not burn tokens on filler.
+- Player facts: Paladin around level 36 [old]. Installed addons include BugSack/BugGrabber, EasyExperienceBar, PallyPower, Leatrix_Plus, Auctioneer suite, Polestar, RXPGuides, TomTom, WhatsTraining.
+
+---
+
+## 12. Next steps
+
+0d. **BetterFishing:** the user does a full game restart (new `.lua` file), runs `/jfs fishing`, binds Spacebar, starts fishing at water, casts and loots on the same key, then clicks Stop and confirms Spacebar jumps; also pulls a mob while fishing and confirms Space jumps and the button reads Start. If the bobber is not interacted with, try the `SoftTargetInteractRange` and `SoftTargetInteractArc` CVars, or read `UnitChannelInfo("player")` during a cast with `/run print(UnitChannelInfo("player"))`. If the key casts twice, change the `RegisterForClicks` line in `EnsureFrames`. Check BugSack and the `ADDON_ACTION_BLOCKED` popup for `JFSFishingOwner`.
+0c. **Spells I Can Learn tab:** user-confirmed working. Still to check: the cost with and without Honored, a level-up while the panel is open, and BugSack. Ideas the user has not asked for: a total for Coming Soon and Later, rounded corners to match the settings window, a Collapse button per section.
+0b. **DoT Calculator:** the user restarts the game, lets a DoT tick, runs `/jfsdot` and reports the output (bars found, learned spells, estimate). If the nameplate bar is not found, get the real path with `/fstack` on a nameplate and fix `ResolvePlateBar`. If nothing is learned, check whether the combat log returns secret values (`/run print(issecretvalue and issecretvalue(select(2, CombatLogGetCurrentEventInfo())))` after a combat event).
+0a. **Macros:** the user /reloads and checks section 5c. If the rank flyout never shows, run a readout of `C_SpellBook.GetSpellBookItemInfo(...).subName` for a spell with ranks. If the GCD warning never fires, check `/run print(GetSpellBaseCooldown(<spellID>))`. If the item list is empty, check `C_Item.GetItemSpell`.
+0. **Seal Twister:** when the user reaches level 40 with the talent, run `/jfsseal` while an Echo is saved, send the real aura names, fix `ECHO_NAMES`, then check Require Talent on and off. Also check the spec index and spec API (`/run print(GetSpecialization and GetSpecialization())`). Commit when the user says so.
+1. User runs a full game restart if they have not since `Round.tga` was added, then `/reload`, then checks: the chat background goes black when Darkened Bars is on and returns when it is off; the settings footer; the XP text distance; the buttons' hover glow. They send screenshots.
+2. Read `!BugGrabber.lua` for errors naming JackiesForeverSuite (especially anything from the new `Init.lua` error wrapper, `PickMacroName`, the tracker caching, and `FCF_SetWindowColor`).
+3. Work through the "Untested" list in section 10 in small batches, one fix at a time.
+4. Ask the user which modules are still "not working" (QoL, WorldMap, WindowMover were never debugged), and whether to fix or remove the World Map "Reveal" checkbox, which does nothing.
+5. Finish CurseForge: find out why the upload failed (ask for the Network tab response), rebuild the zip from the current repo, and make a v0.1.1 GitHub release so friends get the new look. Both need the user's go-ahead.
+6. Optional ideas the user has not asked for: class color strip on target/focus frames; a custom swing timer; making the nav buttons and segmented controls rounded; recoloring the logo to the new coral.
 7. End each turn by offering 2-3 directions.

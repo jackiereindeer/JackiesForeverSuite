@@ -26,15 +26,13 @@ local DUNGEON_PINS = {
     [1416] = { { x = 0.20, y = 0.84, name = "City of Dalaran (Forever)", level = "28-33", kind = "Dungeon" } },
     [1434] = {
         { x = 0.35, y = 0.30, name = "The Drowned City (Forever)", level = "35-40", kind = "Dungeon" },
-        { x = 0.53, y = 0.17, name = "Zul'Gurub", level = "60", kind = "Raid" },
     },
     [1445] = {
         { x = 0.77, y = 0.17, name = "Alcaz Island Prison (Forever)", level = "48-53", kind = "Dungeon" },
-        { x = 0.52, y = 0.76, name = "Onyxia's Lair", level = "60", kind = "Raid" },
+        { x = 0.52, y = 0.77, name = "Onyxia's Lair", size = "40-player", kind = "Raid" },
     },
     [1447] = {
-        { x = 0.55, y = 0.42, name = "Blackmaw Hold (Forever)", level = "55-60", kind = "Dungeon" },
-        { x = 0.57, y = 0.44, name = "Barrow Deeps (Forever 10p)", level = "60", kind = "Raid" },
+        { x = 0.386, y = 0.332, name = "Blackmaw Hold (Forever)", level = "55-60", kind = "Dungeon" },
     },
     [1449] = { { x = 0.62, y = 0.32, name = "Shaper's Terrace (Forever)", level = "58-60", kind = "Dungeon" } },
     [1436] = { { x = 0.42, y = 0.72, name = "The Deadmines", level = "17-24", kind = "Dungeon" } },
@@ -42,8 +40,34 @@ local DUNGEON_PINS = {
     [1421] = { { x = 0.44, y = 0.67, name = "Shadowfang Keep", level = "22-30", kind = "Dungeon" } },
     [1432] = { { x = 0.24, y = 0.38, name = "Gnomeregan", level = "29-38", kind = "Dungeon" } },
     [1446] = { { x = 0.38, y = 0.20, name = "Zul'Farrak", level = "44-54", kind = "Dungeon" } },
-    [1428] = { { x = 0.29, y = 0.35, name = "Blackrock Depths / Molten Core", level = "52-60", kind = "Dungeon/Raid" } },
+    [1428] = { { x = 0.29, y = 0.35, name = "Blackrock Depths", level = "52-60", kind = "Dungeon" } },
+    [1452] = { { x = 0.51, y = 0.47, name = "Barrow Deeps (Forever)", size = "10-player", kind = "Raid" } },
 }
+
+-- Mount Hyjal has no map ID I can confirm for this client, so it is matched by
+-- name once and merged into DUNGEON_PINS (see ResolveNamedMaps).
+local NAMED_MAP_PINS = {
+    ["Mount Hyjal"] = {
+        { x = 0.89, y = 0.32, name = "Hyjal Summit", size = "20-player", kind = "Raid" },
+        { x = 0.70, y = 0.62, name = "Barrow Deeps (Forever)", size = "10-player", kind = "Raid" },
+    },
+}
+local namedMapsResolved = false
+local function ResolveNamedMaps()
+    if namedMapsResolved then return end
+    if not (C_Map and C_Map.GetMapInfo) then return end
+    namedMapsResolved = true
+    for id = 1, 3000 do
+        local ok, info = pcall(C_Map.GetMapInfo, id)
+        local name = ok and type(info) == "table" and ns:SafeValue(info.name)
+        if name and NAMED_MAP_PINS[name] and not DUNGEON_PINS[id] then
+            DUNGEON_PINS[id] = NAMED_MAP_PINS[name]
+        end
+    end
+end
+
+local INSTANCE_PIN_SIZE = 34
+local FLIGHT_PIN_SIZE = 22
 
 local activePins = {}
 local pinPool = {}
@@ -84,13 +108,40 @@ local function ClearPins()
     end
 end
 
+-- Blizzard's own map pins start around frame level 2000. Town icons and quest
+-- icons sit in that range, so a pin at the default level is painted over. Our
+-- pins go on the first level above Blizzard's super-tracked quest layer (the
+-- highest quest layer), so they draw over quest icons. If the manager or that
+-- layer is missing in this client, fall back to a fixed high level.
+local PIN_LEVEL_LAYER = "PIN_FRAME_LEVEL_SUPER_TRACKED_QUEST"
+local PIN_LEVEL_FALLBACK = 4000
+
+local function PinLevel()
+    local level
+    if WorldMapFrame and WorldMapFrame.GetPinFrameLevelsManager then
+        local mgr = WorldMapFrame:GetPinFrameLevelsManager()
+        if mgr and mgr.GetValidFrameLevel and mgr.GetFrameLevelRange
+            and mgr.definitions and mgr.definitions[PIN_LEVEL_LAYER] then
+            local ok, result = pcall(function()
+                local range = mgr:GetFrameLevelRange(PIN_LEVEL_LAYER)
+                return mgr:GetValidFrameLevel(PIN_LEVEL_LAYER, range) + 1
+            end)
+            if ok then level = ns:SafeValue(result) end
+        end
+    end
+    return (type(level) == "number" and level > 0) and level or PIN_LEVEL_FALLBACK
+end
+
 local function PlacePin(canvas, info)
     local pin = AcquirePin(canvas)
     pin.info = info
+    pin:SetFrameLevel(PinLevel())
     pin:SetSize(info.size or 16, info.size or 16)
     pin.tex:SetTexture(info.icon)
     -- Unknown flight paths are dimmed and gray; everything else is full color.
-    if info.dim then
+    if info.enemy then
+        pin.tex:SetVertexColor(1, 0.45, 0.45, 0.8)
+    elseif info.dim then
         pin.tex:SetVertexColor(0.5, 0.5, 0.5, 0.75)
     else
         pin.tex:SetVertexColor(1, 1, 1, 1)
@@ -135,22 +186,33 @@ function WorldMap:Refresh()
         for _, node in ipairs(C_TaxiMap.GetTaxiNodesForMap(mapID) or {}) do
             local faction = ns:SafeValue(node.faction)
             local pos = ns:SafeValue(node.position)
-            local allow = F and (faction == F.Neutral
-                or (playerFaction == "Alliance" and faction == F.Alliance)
-                or (playerFaction == "Horde" and faction == F.Horde))
-            if allow and pos then
+            -- A zone map also returns nodes from the rest of the continent, with
+            -- positions outside 0 to 1. Only nodes that sit on this map are drawn.
+            local onMap = pos and pos.x and pos.y
+                and pos.x >= 0 and pos.x <= 1 and pos.y >= 0 and pos.y <= 1
+            if F and onMap then
+                local mine = (faction == F.Neutral)
+                    or (playerFaction == "Alliance" and faction == F.Alliance)
+                    or (playerFaction == "Horde" and faction == F.Horde)
                 local unknown = ns:SafeValue(node.isUndiscovered) and true or false
                 local factionText = "Neutral"
-                if F and faction == F.Alliance then factionText = "Alliance"
-                elseif F and faction == F.Horde then factionText = "Horde" end
+                if faction == F.Alliance then factionText = "Alliance"
+                elseif faction == F.Horde then factionText = "Horde" end
+                local status
+                if mine then
+                    status = unknown and "Unknown Flight Path" or "Known Flight Path"
+                else
+                    status = "Other Faction"
+                end
                 PlacePin(canvas, {
                     x = pos.x,
                     y = pos.y,
                     name = ns:SafeValue(node.name) or "Flight Master",
-                    subtext = (unknown and "Unknown Flight Path" or "Known Flight Path") .. " | " .. factionText,
+                    subtext = status .. " | " .. factionText,
                     icon = "Interface\\MINIMAP\\Tracking\\FlightMaster",
-                    size = 16,
-                    dim = unknown,
+                    size = FLIGHT_PIN_SIZE,
+                    dim = mine and unknown,
+                    enemy = not mine,
                 })
             end
         end
@@ -170,6 +232,7 @@ function WorldMap:Refresh()
     end
 
     if db.showDungeons then
+        ResolveNamedMaps()
         local seen = {}
         if C_EncounterJournal and C_EncounterJournal.GetDungeonEntrancesForMap then
             for _, e in ipairs(C_EncounterJournal.GetDungeonEntrancesForMap(mapID) or {}) do
@@ -185,7 +248,7 @@ function WorldMap:Refresh()
                         subtext = "Instance Entrance",
                         extra = (desc and desc ~= "") and desc or nil,
                         icon = "Interface\\MINIMAP\\Dungeon",
-                        size = 18,
+                        size = INSTANCE_PIN_SIZE,
                     })
                 end
             end
@@ -197,9 +260,10 @@ function WorldMap:Refresh()
                         x = d.x,
                         y = d.y,
                         name = d.name,
-                        subtext = string.format("%s | Level %s", d.kind, d.level),
+                        subtext = d.size and string.format("%s | %s", d.kind, d.size)
+                            or string.format("%s | Level %s", d.kind, d.level),
                         icon = d.kind == "Raid" and "Interface\\MINIMAP\\Raid" or "Interface\\MINIMAP\\Dungeon",
-                        size = 18,
+                        size = INSTANCE_PIN_SIZE,
                     })
                 end
             end
