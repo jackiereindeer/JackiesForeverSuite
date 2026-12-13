@@ -25,29 +25,22 @@ local SCROLL_STEP = 68
 
 local PAD = 14
 local TOP_BAR = 48
+local TRIM_H = 14                 -- coral strip with cream scallops under the top bar
 local TITLE_INSET = 84            -- clears the round spellbook portrait that sits over the top left
 local ROW_GAP = 6
 local SECTION_GAP = 18
-local FONT_SIZE = 13
+local ROW_RADIUS = 10
 
--- Palette (same family as the settings window)
-local COLOR = {
-    bg      = { 0.135, 0.098, 0.078 },
-    bar     = { 0.215, 0.140, 0.105 },
-    row     = { 0.205, 0.150, 0.118 },
-    hover   = { 0.310, 0.210, 0.155 },
-    border  = { 0.380, 0.255, 0.190 },
-    text    = { 0.980, 0.940, 0.880 },
-    muted   = { 0.800, 0.650, 0.520 },
-    accent  = { 0.900, 0.500, 0.370 },
-    red     = { 0.870, 0.150, 0.200 },
-}
-
+-- Colors, shapes and fonts come from the settings window (ns.Style, Core/UI.lua),
+-- so this panel matches it. Bucket colors are keys of that color table.
 local BUCKETS = {
-    { key = "now",   title = "Available Now", color = COLOR.accent },
-    { key = "soon",  title = "Coming Soon",   color = COLOR.text },
-    { key = "later", title = "Later",         color = COLOR.muted },
+    { key = "now",   title = "Available Now", color = "redDark" },
+    { key = "soon",  title = "Coming Soon",   color = "sidebar" },
+    { key = "later", title = "Later",         color = "muted" },
 }
+-- Coin colors dark enough to read on cream.
+local GOLD, SILVER, COPPER = "|cffa8740b", "|cff6e6e78", "|cffa65a32"
+local RANK_COLOR = "|cff7a4e43"
 
 local panel, tabButton, scroll, content, titleText, discountText
 local headers, rows = {}, {}
@@ -64,9 +57,7 @@ local function Color(tbl, a)
     return tbl[1], tbl[2], tbl[3], a or 1
 end
 
-local function SetFont(fs, size, flags)
-    fs:SetFont(STANDARD_TEXT_FONT, size or FONT_SIZE, flags or "")
-end
+local function Style() return ns.Style end
 
 local function PlayerLevel()
     local level = ns:SafeValue(UnitLevel and UnitLevel("player"))
@@ -83,9 +74,9 @@ local function FormatMoney(copper)
     local s = math.floor((copper % 10000) / 100)
     local c = copper % 100
     local parts = {}
-    if g > 0 then parts[#parts + 1] = "|cffffd700" .. g .. "g|r" end
-    if s > 0 then parts[#parts + 1] = "|cffc7c7cf" .. s .. "s|r" end
-    if c > 0 or #parts == 0 then parts[#parts + 1] = "|cffeda55f" .. c .. "c|r" end
+    if g > 0 then parts[#parts + 1] = GOLD .. g .. "g|r" end
+    if s > 0 then parts[#parts + 1] = SILVER .. s .. "s|r" end
+    if c > 0 or #parts == 0 then parts[#parts + 1] = COPPER .. c .. "c|r" end
     return table.concat(parts, " ")
 end
 
@@ -271,35 +262,25 @@ local function FlatTexture(parent, layer, color, alpha)
     return tex
 end
 
-local function Outline(parent, color)
-    local edges = {}
-    for i = 1, 4 do edges[i] = FlatTexture(parent, "BORDER", color) end
-    edges[1]:SetPoint("TOPLEFT"); edges[1]:SetPoint("TOPRIGHT"); edges[1]:SetHeight(1)
-    edges[2]:SetPoint("BOTTOMLEFT"); edges[2]:SetPoint("BOTTOMRIGHT"); edges[2]:SetHeight(1)
-    edges[3]:SetPoint("TOPLEFT"); edges[3]:SetPoint("BOTTOMLEFT"); edges[3]:SetWidth(1)
-    edges[4]:SetPoint("TOPRIGHT"); edges[4]:SetPoint("BOTTOMRIGHT"); edges[4]:SetWidth(1)
-end
-
+-- Section header: a small round candy-stripe dot, then the uppercase title.
 local function GetHeader(index)
     local header = headers[index]
     if header then return header end
+    local S = Style()
     header = CreateFrame("Frame", nil, content)
     header:SetHeight(HEADER_HEIGHT)
-    header.stripe = FlatTexture(header, "ARTWORK", COLOR.red)
-    header.stripe:SetPoint("TOPLEFT", 0, -10)
-    header.stripe:SetPoint("BOTTOMLEFT", 0, 6)
-    header.stripe:SetWidth(3)
-    header.text = header:CreateFontString(nil, "OVERLAY")
-    SetFont(header.text, 15, "OUTLINE")
-    header.text:SetPoint("LEFT", header.stripe, "RIGHT", 10, -2)
-    header.total = header:CreateFontString(nil, "OVERLAY")
-    SetFont(header.total)
+    local dot = CreateFrame("Frame", nil, header)
+    dot:SetSize(14, 14)
+    dot:SetPoint("LEFT", 2, -2)
+    local dotTex = S.StripeTexture(dot, "ARTWORK", 0, 20)
+    dotTex:SetAllPoints()
+    S.FitStripes(dotTex, 14, 14)
+    S.AddMask(dot, dotTex, S.TEX_CIRCLE)
+    header.text = header:CreateFontString(nil, "OVERLAY", "JFS_FontSection")
+    header.text:SetPoint("LEFT", dot, "RIGHT", 10, 0)
+    header.total = header:CreateFontString(nil, "OVERLAY", "JFS_FontSmall")
     header.total:SetPoint("RIGHT", header, "RIGHT", -16, -2)
     header.total:SetJustifyH("RIGHT")
-    header.line = FlatTexture(header, "ARTWORK", COLOR.border)
-    header.line:SetPoint("BOTTOMLEFT", 0, 2)
-    header.line:SetPoint("BOTTOMRIGHT", 0, 2)
-    header.line:SetHeight(1)
     headers[index] = header
     return header
 end
@@ -313,37 +294,43 @@ end
 local function GetRow(index)
     local row = rows[index]
     if row then return row end
+    local S = Style()
     row = CreateFrame("Frame", nil, content)
     row:SetHeight(ROW_HEIGHT)
     row:EnableMouse(true)
-    row.bg = FlatTexture(row, "BACKGROUND", COLOR.row)
-    row.bg:SetAllPoints()
-    row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(ICON_SIZE, ICON_SIZE)
-    row.icon:SetPoint("LEFT", 12, 0)
+    -- Rounded cream card with a thin border that turns red on hover.
+    S.AddBox(row, S.C.boxFill, S.C.boxEdge, ROW_RADIUS, 1)
+    -- Spell icon with rounded corners and a thin dark outline.
+    local holder = CreateFrame("Frame", nil, row)
+    holder:SetSize(ICON_SIZE, ICON_SIZE)
+    holder:SetPoint("LEFT", 8, 0)
+    S.RoundRect(holder, { sub = -7, radius = 8, color = S.C.outline })
+    row.icon = holder:CreateTexture(nil, "ARTWORK")
+    row.icon:SetPoint("TOPLEFT", 2, -2)
+    row.icon:SetPoint("BOTTOMRIGHT", -2, 2)
     row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    row.cost = row:CreateFontString(nil, "OVERLAY")
-    SetFont(row.cost)
+    S.AddMask(holder, row.icon, S.TEX_ROUNDRECT)
+    row.cost = row:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
     row.cost:SetPoint("RIGHT", -16, 0)
     row.cost:SetWidth(120)
     row.cost:SetJustifyH("RIGHT")
-    row.level = row:CreateFontString(nil, "OVERLAY")
-    SetFont(row.level)
+    row.level = row:CreateFontString(nil, "OVERLAY", "JFS_FontSmall")
     row.level:SetPoint("RIGHT", row.cost, "LEFT", -24, 0)
     row.level:SetWidth(60)
     row.level:SetJustifyH("RIGHT")
-    row.name = row:CreateFontString(nil, "OVERLAY")
-    SetFont(row.name)
-    row.name:SetPoint("LEFT", row.icon, "RIGHT", 12, 0)
+    row.name = row:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    row.name:SetPoint("LEFT", holder, "RIGHT", 12, 0)
     row.name:SetPoint("RIGHT", row.level, "LEFT", -16, 0)
     row.name:SetJustifyH("LEFT")
     row.name:SetWordWrap(false)
     row:SetScript("OnEnter", function(self)
-        self.bg:SetColorTexture(Color(COLOR.hover))
+        self.boxFill:SetColor(S.C.track)
+        self.boxBorder:SetColor(S.C.red)
         ShowSpellTooltip(self)
     end)
     row:SetScript("OnLeave", function(self)
-        self.bg:SetColorTexture(Color(COLOR.row))
+        self.boxFill:SetColor(S.C.boxFill)
+        self.boxBorder:SetColor(S.C.boxEdge)
         GameTooltip:Hide()
     end)
     rows[index] = row
@@ -367,8 +354,8 @@ local function Render(lists, pct)
         header:ClearAllPoints()
         header:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
         header:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -y)
-        header.text:SetText(bucket.title .. " (" .. #list .. ")")
-        header.text:SetTextColor(Color(bucket.color))
+        header.text:SetText(string.upper(bucket.title) .. " (" .. #list .. ")")
+        header.text:SetTextColor(Color(Style().C[bucket.color]))
         if bucket.key == "now" then
             local sum = 0
             for _, spell in ipairs(list) do sum = sum + spell.cost end
@@ -387,10 +374,8 @@ local function Render(lists, pct)
             row:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -y)
             row.spellId = spell.id
             row.icon:SetTexture(spell.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-            row.name:SetText(spell.name .. (spell.rank and ("  |cffcca685" .. spell.rank .. "|r") or ""))
-            row.name:SetTextColor(Color(COLOR.text))
+            row.name:SetText(spell.name .. (spell.rank and ("  " .. RANK_COLOR .. spell.rank .. "|r") or ""))
             row.level:SetText("Lv " .. spell.level)
-            row.level:SetTextColor(Color(COLOR.muted))
             row.cost:SetText(FormatMoney(spell.cost))
             row:Show()
             y = y + ROW_HEIGHT + ROW_GAP
@@ -450,49 +435,62 @@ local function TogglePanel()
     end
 end
 
+-- The tab is a candy button; while the panel is open it turns into a cream
+-- pill with dark red text, like the selected page in the settings window.
 local function StyleTab(button, active)
+    button.activeEdge:SetShown(active)
+    button.activeFill:SetShown(active)
     if active then
-        button.bg:SetColorTexture(Color(COLOR.accent))
-        button.text:SetTextColor(0.135, 0.098, 0.078)
+        button.label:SetTextColor(Color(Style().C.redSel))
     else
-        button.bg:SetColorTexture(Color(COLOR.bar))
-        button.text:SetTextColor(Color(COLOR.text))
+        Style().RestyleButton(button, false)
     end
 end
 
 local function BuildFrames()
+    local S = Style()
+    local C = S.C
     panel = CreateFrame("Frame", "JFSTrainingPanel", PlayerSpellsFrame)
     panel:SetAllPoints(book)
     panel:SetFrameLevel(book:GetFrameLevel() + 100)
     panel:EnableMouse(true)          -- clicks do not fall through to the native book
     panel:Hide()
-    panel.bg = FlatTexture(panel, "BACKGROUND", COLOR.bg)
+    panel.bg = FlatTexture(panel, "BACKGROUND", C.bg)
     panel.bg:SetAllPoints()
-    Outline(panel, COLOR.border)
+    local w, h = panel:GetSize()
+    if w and h and w > 0 and h > 0 then
+        S.AddDots(panel, 0, TOP_BAR + TRIM_H, w, h - TOP_BAR - TRIM_H, S.CONTENT_DOTS, S.CONTENT_DOT_ALPHA, 20)
+    end
 
-    local bar = FlatTexture(panel, "ARTWORK", COLOR.bar)
-    bar:SetPoint("TOPLEFT", 1, -1)
-    bar:SetPoint("TOPRIGHT", -1, -1)
+    -- Chocolate top bar, then a coral strip with cream scallops hanging down.
+    local bar = FlatTexture(panel, "ARTWORK", C.sidebar)
+    bar:SetPoint("TOPLEFT")
+    bar:SetPoint("TOPRIGHT")
     bar:SetHeight(TOP_BAR)
+    local trim = FlatTexture(panel, "ARTWORK", C.coral)
+    trim:SetPoint("TOPLEFT", bar, "BOTTOMLEFT")
+    trim:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT")
+    trim:SetHeight(TRIM_H)
+    local scallops = panel:CreateTexture(nil, "ARTWORK", nil, 1)
+    scallops:SetTexture(S.TEX_SCALLOP_H, "REPEAT", "CLAMP")
+    scallops:SetVertexColor(Color(C.creamHi))
+    scallops:SetAllPoints(trim)
+    local function FitScallops()
+        local tw = trim:GetWidth() or 0
+        scallops:SetTexCoord(0, math.max(tw, 1) / S.SCALLOP_TILE, 0, 1)
+    end
+    panel:HookScript("OnSizeChanged", FitScallops)
+    FitScallops()
 
-    titleText = panel:CreateFontString(nil, "OVERLAY")
-    SetFont(titleText, 17, "OUTLINE")
+    titleText = panel:CreateFontString(nil, "OVERLAY", "JFS_FontBrand")
     titleText:SetPoint("LEFT", bar, "LEFT", TITLE_INSET, 0)
     titleText:SetText("Spells I Can Learn")
-    titleText:SetTextColor(Color(COLOR.accent))
 
-    discountText = panel:CreateFontString(nil, "OVERLAY")
-    SetFont(discountText, FONT_SIZE)
+    discountText = panel:CreateFontString(nil, "OVERLAY", "JFS_FontFooter")
     discountText:SetPoint("RIGHT", bar, "RIGHT", -PAD, 0)
-    discountText:SetTextColor(Color(COLOR.muted))
-
-    local stripeA = FlatTexture(panel, "ARTWORK", COLOR.red)
-    stripeA:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, 0)
-    stripeA:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", 0, 0)
-    stripeA:SetHeight(2)
 
     scroll = CreateFrame("ScrollFrame", nil, panel)
-    scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD + 6, -(TOP_BAR + 16))
+    scroll:SetPoint("TOPLEFT", panel, "TOPLEFT", PAD + 6, -(TOP_BAR + TRIM_H + 16))
     scroll:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -(PAD + 10), PAD + 4)
     content = CreateFrame("Frame", nil, scroll)
     content:SetSize(10, 10)
@@ -518,20 +516,14 @@ local function BuildFrames()
         GameTooltip:Hide()
     end)
 
-    tabButton = CreateFrame("Button", "JFSTrainingTab", PlayerSpellsFrame)
-    tabButton:SetSize(150, 26)
+    tabButton = S.CreateButton(PlayerSpellsFrame, "Spells I Can Learn", 0, 0, 170, 30, TogglePanel)
+    tabButton:ClearAllPoints()
     tabButton:SetPoint("TOPRIGHT", PlayerSpellsFrame, "BOTTOMRIGHT", -24, 2)
     tabButton:SetFrameLevel(book:GetFrameLevel() + 120)
-    tabButton.bg = FlatTexture(tabButton, "BACKGROUND", COLOR.bar)
-    tabButton.bg:SetAllPoints()
-    Outline(tabButton, COLOR.border)
-    tabButton.text = tabButton:CreateFontString(nil, "OVERLAY")
-    SetFont(tabButton.text, 12, "")
-    tabButton.text:SetPoint("CENTER")
-    tabButton.text:SetText("Spells I Can Learn")
-    tabButton:SetScript("OnClick", TogglePanel)
+    tabButton.activeEdge = S.Pill(tabButton, { sub = -3, color = C.redDark })
+    tabButton.activeFill = S.Pill(tabButton, { sub = -2, inset = 2, color = C.cream })
     tabButton:SetScript("OnEnter", function(self)
-        if not panel:IsShown() then self.bg:SetColorTexture(Color(COLOR.hover)) end
+        if not panel:IsShown() then S.RestyleButton(self, true) end
     end)
     tabButton:SetScript("OnLeave", function(self) StyleTab(self, panel:IsShown()) end)
     StyleTab(tabButton, false)

@@ -773,6 +773,18 @@ local function SetButtonEnabled(btn, enabled)
     RestyleButton(btn, false)
 end
 
+-- Shared with module files (the spellbook's Spells I Can Learn panel) so
+-- every window draws from the same colors, shapes and buttons.
+ns.Style = {
+    C = C,
+    RoundRect = RoundRect, Pill = Pill, Circle = Circle, AddBox = AddBox, AddMask = AddMask,
+    StripeTexture = StripeTexture, FitStripes = FitStripes, AddDots = AddDots,
+    CreateButton = CreateButton, RestyleButton = RestyleButton,
+    CONTENT_DOTS = CONTENT_DOTS, CONTENT_DOT_ALPHA = CONTENT_DOT_ALPHA,
+    TEX_WHITE = TEX_WHITE, TEX_CIRCLE = TEX_CIRCLE, TEX_ROUNDRECT = TEX_ROUNDRECT,
+    TEX_SCALLOP_H = TEX_SCALLOP_H, SCALLOP_TILE = SCALLOP_TILE,
+}
+
 ----------------------------------------------------------------------
 -- Spell picker: a box that opens one shared scrolling list of spells.
 -- Hovering a spell that has several ranks for HOVER_DELAY seconds opens a
