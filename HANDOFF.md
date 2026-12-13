@@ -231,9 +231,9 @@ Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `MICR
 - **GitHub releases:** v0.1.0, v0.1.1, v0.2.0, v0.3.0, v0.3.1, and **v0.3.2 (session 15, everything in this handoff): https://github.com/jackiereindeer/JackiesForeverSuite/releases/tag/v0.3.2** with `JackiesForeverSuite-v0.3.2.zip` attached. The zip was replaced once after release (dungeon pin fix), so the `v0.3.2` tag points one commit before the zip contents; harmless. Friends download the zip from that page; https://github.com/jackiereindeer/JackiesForeverSuite/releases/latest always points at the newest release. If code changes after a release, the zip is stale: rebuild it and run `gh release upload v0.3.2 <zip> --clobber`, or make a new version.
 
 ### CurseForge (the user does it by hand)
-- Uploads go to moderator review (minutes to three workdays). No AI rule. No external download links in the description. The name must not contain the game name; "Forever" might be flagged (rename if rejected).
+- Uploads go to moderator review (minutes to three workdays). No AI rule. No external download links in the description. The name must not contain the game name; "Forever" was not flagged.
 - User choices [user]: license MIT, "Allow distribution to 3rd party".
-- Session 5 upload failed with "Error uploading file", cause unknown. Whether the v0.2.0 upload worked was never reported. The v0.3.2 zip is ready at `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.2.zip`.
+- **Approved and live on CurseForge [user, session 15]** (v0.3.2). The project URL was not shared. For later versions the user uploads each new zip as a new file on the existing project, with a short changelog (no links).
 - Upload API exists but needs the user's token; the user decided not to use it. Do not handle their token.
 
 ---
@@ -332,6 +332,6 @@ Observed:
 **No in-game tests are pending except Seal Twister [user, session 14].** Everything else was confirmed working in game. Do not re-check the old session 11 or 13 lists.
 
 1. **Seal Twister (the only pending test):** the user's Paladin reaches level 40 soon. With the talent learned and an Echo up, run `/jfsseal`, read the real aura name and fix `ECHO_NAMES` in `Modules/SealTwister.lua` if it differs (5b). Then check the icons, glow and `requireTalent` gating.
-2. **CurseForge:** the user uploads `JackiesForeverSuite-v0.3.2.zip` by hand (changelog text was given in session 15). If it fails, ask for the exact error.
+2. **CurseForge:** live since session 15. New versions: build the zip, then the user uploads it by hand. If an upload fails, ask for the exact error.
 3. **World Map:** confirm the Mount Hyjal map ID with `/run print(C_Map.GetBestMapForUnit("player"))` in Hyjal.
 4. Open questions the user has not answered: delete `NOTES.md`; keep or remove the Window Mover Shift+right-click reset; whether "JackieReindeer" is the right license name; whether `/jfs fishing` and Quick Keybind should also wait for combat to end instead of refusing.
