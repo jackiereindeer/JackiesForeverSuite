@@ -2,7 +2,7 @@
 
 Updated 2026-12-13, end of session 15. Read this fully before touching anything.
 
-Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), and released **v0.3.2**. Everything is committed, pushed to GitHub and released with a zip for CurseForge (section 6).
+Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), released v0.3.2, then darkened the bag windows (5j) and released **v0.3.3**. Everything is committed, pushed to GitHub and released with a zip for CurseForge (section 6).
 
 **Test status [user, session 15]: the user confirmed everything in the whole addon works in game, including all of sessions 13 to 15. The only pending test is Seal Twister (5b), once the user's Paladin reaches level 40 (coming soon).**
 
@@ -41,7 +41,7 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 | 12 | Quick Keybind button (5k) |
 | 13 | Candy-cane restyle of all our windows (5l), Spells I Can Learn restyle and spec icons (5g), buff reminders hide when dead or rebuffed in combat (5m), tracker short numbers and reload-proof session (5n), other-faction flight paths hidden (5o), `/jfs` in combat opens after combat (5p), release v0.3.0 |
 | 14 | Cast bar display text and Class Icon Portraits fix (5q), release v0.3.1; user confirmed the whole addon works in game |
-| 15 | Bar gap removed (bars belong to Edit Mode), sun/moon stays visible, fishing combat key fix, BetterFishing renamed Fishing Enhancer (5r), release v0.3.2 |
+| 15 | Bar gap removed (bars belong to Edit Mode), sun/moon stays visible, fishing combat key fix, BetterFishing renamed Fishing Enhancer (5r), all dungeon entrance pins (5f), release v0.3.2; dark bag windows (5j), release v0.3.3 |
 
 Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, FishingEnhancer, TrainingTab, CastBar. The settings window opens with `/jfs` (advertised) or `/reindeer` (hidden easter egg). In combat `/jfs` says it will open when combat ends and then opens; the window can always be closed. `/jfs fishing` opens the fishing window.
 
@@ -57,8 +57,8 @@ The client is a modern retail-style engine (`NineSlice`, `MainActionBar`, `C_Spe
 | Addon source in the repo | `...\JackiesForeverSuiteRepo\JackiesForeverSuite\` |
 | In-game copy (what WoW loads) | `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\JackiesForeverSuite\` |
 | Old duplicate, stale, ignore [old] | `C:\Users\braej\Documents\JackiesForeverSuite` |
-| Release zip v0.3.2 (session 15, for CurseForge) | `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.2.zip` |
-| Older zips | `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.1.zip`, `-v0.3.0.zip`, `-v0.2.0.zip`, `-v0.1.0.zip` |
+| Release zip v0.3.3 (session 15, for CurseForge) | `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.3.zip` |
+| Older zips | `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.2.zip`, `-v0.3.1.zip`, `-v0.3.0.zip`, `-v0.2.0.zip`, `-v0.1.0.zip` |
 | Restyle spec (session 13) | `Branding\restyle-spec\MASTER_PROMPT.md`, `Reference_Mockup.html` (original zip: the user's OneDrive Screenshots folder) |
 | Old logo (not used in game) | `Branding\jfs-logo-400.png` |
 
@@ -186,6 +186,7 @@ Page 9 has one centered button, "Open Fishing Window", which calls `ns:ToggleFis
 
 ### 5j. More dark panels (session 11, parallel chat) [code, user confirmed]
 `DarkUI.lua`: `DarkenFrame` tints a `NineSlice` and a `Border` child. `PANELS` darkens `SocialUIFrame`, `CatalogShopFrame`, `GameMenuFrame` and `SettingsPanel` plus listed background textures; re-applied on each panel's `OnShow`. With Darkened Bars off the same code sets white.
+- **Bag windows (session 15) [user confirmed]:** `ContainerFrameCombinedBags` and `ContainerFrame1`-`6` (6 = reagent bag; names from Blizzard's `ContainerFrame.xml`, missing ones are skipped). A `PANELS` entry may list `frames`: child frames whose texture regions all get the color (used for `.Bg` and `.MoneyFrame.Border`).
 
 ### 5k. Quick Keybind button (session 12) [code, user confirmed it works]
 Sidebar button above Reload UI. Hides our window, then `QuickKeybindFrame:Show()` (what Blizzard's options button does). Refuses in combat; loads `Blizzard_QuickKeybind` if needed.
@@ -228,12 +229,12 @@ Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `MICR
 
 - **License:** MIT (`LICENSE` at the repo root and in `JackiesForeverSuite/LICENSE` so it ships). Copyright line "JackieReindeer" (a guess; the user can change it). Notes at the end of both: Poppins, Fredoka and Nunito are under the SIL Open Font License; `Media/Logo.tga` is commissioned art, not MIT, all rights reserved. Trainer data credit in `THIRD_PARTY.txt`.
 - **Copied-code scan (session 5):** only generic WoW boilerplate matched other installed addons.
-- **GitHub releases:** v0.1.0, v0.1.1, v0.2.0, v0.3.0, v0.3.1, and **v0.3.2 (session 15, everything in this handoff): https://github.com/jackiereindeer/JackiesForeverSuite/releases/tag/v0.3.2** with `JackiesForeverSuite-v0.3.2.zip` attached. The zip was replaced twice after release (dungeon pin fixes), so the `v0.3.2` tag points one commit before the zip contents; harmless. Friends download the zip from that page; https://github.com/jackiereindeer/JackiesForeverSuite/releases/latest always points at the newest release. If code changes after a release, the zip is stale: rebuild it and run `gh release upload v0.3.2 <zip> --clobber`, or make a new version.
+- **GitHub releases:** v0.1.0, v0.1.1, v0.2.0, v0.3.0, v0.3.1, v0.3.2, and **v0.3.3 (session 15, everything in this handoff): https://github.com/jackiereindeer/JackiesForeverSuite/releases/tag/v0.3.3** with `JackiesForeverSuite-v0.3.3.zip` attached. Friends download the zip from that page; https://github.com/jackiereindeer/JackiesForeverSuite/releases/latest always points at the newest release. If code changes after a release, the zip is stale: rebuild it and run `gh release upload v0.3.3 <zip> --clobber`, or make a new version.
 
 ### CurseForge (the user does it by hand)
 - Uploads go to moderator review (minutes to three workdays). No AI rule. No external download links in the description. The name must not contain the game name; "Forever" was not flagged.
 - User choices [user]: license MIT, "Allow distribution to 3rd party".
-- **Approved and live on CurseForge [user, session 15]** (v0.3.2). The project URL was not shared. For later versions the user uploads each new zip as a new file on the existing project, with a short changelog (no links).
+- **Approved and live on CurseForge [user, session 15]** (v0.3.2; v0.3.3 zip given for upload). The project URL was not shared. For later versions the user uploads each new zip as a new file on the existing project, with a short changelog (no links).
 - Upload API exists but needs the user's token; the user decided not to use it. Do not handle their token.
 
 ---
@@ -272,7 +273,7 @@ Lua 5.1 (WoW flavor), no libraries. Files are a mix of CRLF and LF; git warns ab
 
 ### File structure (`JackiesForeverSuite/`) [code]
 ```
-JackiesForeverSuite.toc     Interface 16001, Version 0.3.2, SavedVariables: JackiesForeverSuiteDB
+JackiesForeverSuite.toc     Interface 16001, Version 0.3.3, SavedVariables: JackiesForeverSuiteDB
 THIRD_PARTY.txt             MIT notice for the copied trainer data (must ship)
 LICENSE                     MIT, plus font and logo notes
 CLAUDE.md, NOTES.md         not shipped (excluded from deploy and zip); NOTES.md is an unused checklist
