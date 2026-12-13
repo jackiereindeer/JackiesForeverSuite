@@ -20,5 +20,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Note: the bundled Poppins fonts in JackiesForeverSuite/Media are licensed
-separately under the SIL Open Font License (see Media/OFL.txt).
+Notes on bundled files not covered by the MIT license above:
+- Fonts: Poppins (Media/, see Media/OFL.txt), Fredoka and Nunito (Fonts/, see
+  Fonts/OFL-Fredoka.txt and Fonts/OFL-Nunito.txt) are licensed separately under
+  the SIL Open Font License.
+- Media/Logo.tga is commissioned artwork of the character Jackie by @slushiekins.
+  It is not licensed under MIT. All rights reserved; do not reuse, edit or
+  redistribute it outside this addon.

@@ -1,6 +1,8 @@
 # JackiesForeverSuite - Handoff Document
 
-Updated 2026-12-12, end of session 11 (sessions 2 to 11 all happened on 2026-12-12). Read this fully before touching anything.
+Updated 2026-12-13, session 13 (sessions 2 to 12 happened on 2026-12-12). Read this fully before touching anything.
+
+**Session 13 (2026-12-13): full visual restyle of the settings window, the Cooldown Combo window and the Fishing window to the user's "candy-cane cute" spec (section 5l). Committed locally, NOT pushed, no release zip yet. [untested] in game: the user was away while it was built.** The spec came as `JackiesForeverSuite_Restyle_Handoff.zip` (master prompt, reference mockup HTML, textures); the master prompt and mockup are kept in `Branding/restyle-spec/`, and its rules are summarized in 5l.
 
 Session 11 was a full review and cleanup pass over every file, a new Fishing page in the settings window, and a rewrite of this document (the previous version had its second half pasted twice and two sections numbered 5f). A parallel chat in the same session darkened four more Blizzard panels (section 5j). Everything is committed and pushed to GitHub. `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini: never commit it. Several chats sometimes work in this folder at once, so run `git status` first and ask before committing anything you did not write.
 
@@ -35,8 +37,9 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 | 8 | Quest Items Sparkle (5d), DoT Calculator (5e) |
 | 9 | World Map flight pins, raids, map reveal (5f), Spells I Can Learn tab (5g) |
 | 10 | BetterFishing and the `/jfs fishing` window (5h) |
-| 12 | Quick Keybind button (5k) |
 | 11 | Full review and cleanup (section 3), Fishing settings page (5i), more dark panels (5j), handoff rewrite, push |
+| 12 | Quick Keybind button (5k) |
+| 13 | Candy-cane restyle of all our windows (5l), Fredoka and Nunito fonts, version 0.3.0 |
 
 Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, BetterFishing, TrainingTab, CastBar. (FutureHooks, an empty placeholder, was deleted in session 11.) The settings window opens with `/jfs` (advertised) or `/reindeer` (hidden easter egg). It refuses to open in combat but can always be closed. `/jfs fishing` opens the fishing window.
 
@@ -116,29 +119,11 @@ Late in session 11, at the user's request: the chat print prefix (`ns:Print` in 
 
 ## 5. Current design and behavior
 
-### Settings window look (`Core/UI.lua`) [code]
-Color table `C` near the top; everything draws from it.
-
-| Key | Value (r, g, b) | Used for |
-|---|---|---|
-| bg | 0.135, 0.098, 0.078 | page, dark chocolate |
-| sidebar | 0.215, 0.140, 0.105 | sidebar, milk chocolate |
-| border | 0.380, 0.255, 0.190 | outlines, slider track |
-| surface | 0.205, 0.150, 0.118 | button and box fill |
-| hover | 0.310, 0.210, 0.155 | hover fill |
-| text | 0.980, 0.940, 0.880 | cream |
-| muted / dim | 0.800, 0.650, 0.520 / 0.560, 0.430, 0.350 | secondary text |
-| accent / accentHi | 0.900, 0.500, 0.370 / 1.0, 0.62, 0.48 | coral: section titles, slider fill, primary buttons |
-| red | 0.870, 0.150, 0.200 | candy-cane red: checkmarks, selected page bar, stripe, close hover |
-| brand / navText / navDim | peach and tans | sidebar text |
-
-- **Rounded corners:** `Media/Round.tga` (32x32, radius 6) as a nine-slice via `SetTextureSliceMargins` (`ROUND_MARGIN = 8`). `MakeRound` does nothing if the client lacks the method. The user saw rounded corners [user].
-- **Candy-cane stripe** under the page title; **hover glow** on buttons (accent at 0.28 alpha).
-- Fonts: Poppins Regular and SemiBold in `Media/` with `OFL.txt` (the license file must ship with the fonts). Font objects `JFS_Font*`.
-- Nav buttons and segmented controls are square-cornered.
+### Settings window look (`Core/UI.lua`) [code, session 13, untested]
+Replaced in session 13; see 5l for the full description. Color table `C` near the top is built with `Hex("RRGGBB")` from the spec's hex values; older key names (`accent`, `border`, `surface`, `hover`) are kept as aliases so page code did not need rewriting. The session 5 dark chocolate/coral look and `Media/Round.tga` (nine-slice) are gone.
 
 ### Settings window structure [code]
-Window 860x540, sidebar 180. Nine pages: 1 Quality of Life, 2 World Map, 3 Tracker Bar, 4 Dark UI, 5 Buff Reminders, 6 Macros, 7 Swing Timer (also Cast Bar and Seal Twisting), 8 DoT Calculator, 9 Fishing. **Do not add help or description text** (the user removed it on purpose). **Do not reword labels or add friendly wording** (the user said "absolutely not").
+Window 960x720, sidebar 232, page content from x 280, two columns 306 wide (`COL_W`, `COL2` = 334). Nine pages: 1 Quality of Life, 2 World Map, 3 Tracker Bar, 4 Dark UI, 5 Buff Reminders, 6 Macros, 7 Swing Timer (also Cast Bar and Seal Twisting), 8 DoT Calculator, 9 Fishing. **Do not add help or description text** (the user removed it on purpose). **Do not reword labels or add friendly wording** (the user said "absolutely not").
 
 Helpers: `AddBox`, `Text`, `CreateSection`, `CreateCheckbox`, `CreateButton` (with a `primary` flag), `RestyleButton`, `SetButtonEnabled`, `CreateSegmented`, `CreateSlider`, `CreateInput`, `CreateColorRow`, `HexOf`, `CreateDropdown`, `CreateSpellPicker`, `CreateNavButton`, `SelectTab`. Page coordinates are relative to the page panel, x right, y negative downward.
 
@@ -201,6 +186,24 @@ In `DarkUI.lua`: `DarkenFrame` now tints both a `NineSlice` child and a `Border`
 ### 5k. Quick Keybind button (session 12) [code, user confirmed it works]
 Sidebar button "Quick Keybind" in `Core/UI.lua`, above Reload UI. Does what Blizzard's options button does (`Blizzard_SettingsDefinitions_Frame/Mainline/KeybindingsOverrides.lua`): hides our window, then `QuickKeybindFrame:Show()`. Refuses in combat; loads `Blizzard_QuickKeybind` if the frame is missing. No taint errors reported. Blizzard reopens its own options panel when quick keybind mode ends.
 
+### 5l. Candy-cane restyle (session 13) [code, untested]
+Spec from the user's restyle zip (master prompt + `Reference_Mockup.html`, the approved Quality of Life page). Spec rules that stay in force:
+- **Jackie's logo (`Media/Logo.tga`, 512x512, art by @slushiekins) is used exactly as provided, only sized (96x96).** Never redraw, edit, recolor, upscale or extend it; no other mascots, ears, paw prints or AI art. Cuteness comes from colors, shapes, stripes and dots only. The LICENSE files now say the logo is not MIT (all rights reserved).
+- Visual only: no change to what settings do or to saved variables.
+- Every button is a candy button; all pages use the same building blocks; no per-page styles.
+
+What was built, all in `Core/UI.lua`:
+- **Shapes:** `RoundRect(frame, opts)` builds a rounded rectangle from four quarter circles of `Media/Circle.tga` plus three white strips, tinted with `SetVertexColor` (any radius, any size; `square = { tr = true }` keeps corners square). `Pill` sets radius = half the height (the frame's height must be set before calling it). Returned shape objects have `SetColor`, `Show`, `Hide`; `Fill` accepts shapes or plain textures. `AddBox(frame, fill, border, radius, thickness)` = outline shape + inset fill shape.
+- **Stripes:** `Media/StripeTile.tga` with `SetTexture(file, "REPEAT", "REPEAT")` and texture coordinates from `FitStripes` so stripes keep their size (`STRIPE_TILE_SMALL = 28`, `STRIPE_TILE_BIG = 40`). `StripedPill` makes round caps with mask textures (`AddMask`, `CreateMaskTexture`); without mask support the caps stay square.
+- **Window:** 26 px corners, 3 px `#2E1A17` border, two faint shadow layers, cream page, peach polka dots (`AddDots`, 18% page, 35% sidebar), coral top trim with `ScallopH` scallops (its right end follows the rounded corner by drawing the top 14 rows of a quarter circle), `ScallopV` seam between sidebar and page, round red close button (cream ring, dark red outer ring, the multiplication sign glyph).
+- **Sidebar:** logo, "JACKIE'S" and "Forever Suite", nine pill nav rows (37 px) with a game icon (rounded by a mask, dark outline), selected row = cream pill, bold dark red text, small stripe dot. Quick Keybind and Reload UI candy buttons, "/jfs" footer.
+- **Page title:** stripe ribbon (16 px, dark red outline) with a cream pill (3 px dark red border) holding the page name in Fredoka Bold 28; the pill width follows the text in `SelectTab`.
+- **Controls:** checkbox 22 px rounded, checked = red stripes clipped by a `RoundRect.tga` mask, dark red border, top shine, tiny shadow; candy buttons (dark red bottom edge, darker lower body, lighter top capsule, 1 px white shine, shadow; hover brightens; disabled = tan); segmented toggles = pill track with a glossy red pill on the selected option, option widths follow the text (the old `segW` argument is ignored); slider = 12 px track, striped fill with dark red outline, 24 px cream knob with dark red ring drawn on its own frame over an invisible thumb; inputs, dropdowns, spell pickers and lists = cream rounded boxes with a thin `#B98A73` border that turns red on hover/focus.
+- **Fonts:** Fredoka SemiBold/Bold and Nunito SemiBold/Bold in `Fonts/` with `OFL-Fredoka.txt` and `OFL-Nunito.txt` (must ship). Fredoka static files from `github.com/googlefonts/Fredoka-One` (gh-pages, `fonts/ttf`); Nunito static files from `google/fonts` commit `57661967` (Nov 2020, the last with single-weight files; current Google files are variable fonts, which WoW can't pick a weight from). If a font fails to load, `MakeFont` falls back to Poppins and a chat line says so at login (detected by `SetFont` returning false or `GetFont` not reporting the new path). Poppins stays in `Media/` only as that fallback.
+- **Small windows** (`StyleSmallWindow`): Cooldown Combo (now 460 wide) and Fishing (300x188) use the cream box with dark outline, Fredoka title and the round close button.
+- **Known gaps against the spec:** no letter spacing (WoW font strings have no letter-spacing setting); candy button gradient is two flat tones (top capsule + lower body), not a true gradient; "JACKIE'S" and section labels are not letter-spaced; no drop shadow on the logo (a tinted copy would count as recoloring the art).
+- **Risks to check in game:** hairline seams between shape pieces at some UI scales; whether this client supports `CreateMaskTexture` (if not: square stripe caps, square icons); the nine sidebar icon paths (a green question mark means the path is wrong for this client); whether the multiplication sign shows in Fredoka; long checkbox labels running into the right column (QoL "Fast Quest Accept / Complete / Skip Gossip" sits next to "Hold to pause").
+
 ### Other design facts still in force [code]
 Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `BAR_GAP_FRAMES` = MultiBarBottomLeft, MultiBarBottomRight, StanceBar, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`. `TrackerBar.lua`: `BOTTOM_TEXT_DROP 7`.
 
@@ -240,9 +243,9 @@ Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_
 - **Window Mover is always on**, no settings page. Its "keep panels open" feature was deleted (taint).
 - **Buff groups mean pick-one.** Buffs from other players count.
 - **Login message on every fresh login**, not after `/reload`.
-- **Palette:** warm chocolate and coral with candy-red accents, dark theme. Moderate rounded corners, not cartoony.
+- **Palette (changed in session 13 by the user's own spec):** chocolate sidebar `#4A2A25`, cream pages `#FBF1E4`, candy red `#D9262E`, coral trim, peach polka dots, "full" cuteness level from shapes and colors. Replaces the session 5 dark chocolate/coral look.
 - **`/reindeer` is a hidden easter egg.**
-- **Standing "no" list from the user:** no emojis, no art or AI art, no furry theming, no friendlier label wording, no help or description text.
+- **Standing "no" list from the user:** no emojis, no art or AI art, no furry theming, no friendlier label wording, no help or description text. **Exception (session 13, user approved):** Jackie's commissioned logo `Media/Logo.tga`, used unmodified.
 - **Game settings we change are backed up and restored** (chat background, sparkle CVar, QoL CVars since session 11, fishing CVar), never forced back.
 - Changes favor safety (pcall, caching, debouncing, event-driven updates) over restructuring; no `OnUpdate` where an event will do.
 
@@ -255,7 +258,7 @@ Lua 5.1 (WoW flavor), no libraries. Files are a mix of CRLF and LF; git warns ab
 
 ### File structure (`JackiesForeverSuite/`) [code]
 ```
-JackiesForeverSuite.toc     Interface 16001, Version 0.2.0, SavedVariables: JackiesForeverSuiteDB
+JackiesForeverSuite.toc     Interface 16001, Version 0.3.0, SavedVariables: JackiesForeverSuiteDB
 THIRD_PARTY.txt             MIT notice for the copied trainer data (must ship)
 LICENSE                     MIT
 CLAUDE.md, NOTES.md         not shipped (excluded from deploy and zip); NOTES.md is an unused checklist
@@ -265,7 +268,8 @@ Core/BuffCatalog.lua        per-class buff list
 Core/TrainingData.lua       generated trainer table and trainer factions
 Core/MapOverlayData.lua     generated map overlay file IDs (section 5f)
 Core/UI.lua                 settings window, fishing window, /jfs, /reindeer, login message, Blizzard options panel button
-Media/                      Poppins-Regular.ttf, Poppins-SemiBold.ttf, OFL.txt, RoundBar.tga, Round.tga
+Media/                      Logo.tga (not MIT), Circle.tga, RoundRect.tga, StripeTile.tga, ScallopH.tga, ScallopV.tga, RoundBar.tga (cast/swing bars), Poppins fallback fonts + OFL.txt
+Fonts/                      Fredoka-SemiBold/Bold, Nunito-SemiBold/Bold, OFL-Fredoka.txt, OFL-Nunito.txt
 Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, BetterFishing, TrainingTab, CastBar
 ```
 Repo root also holds `HANDOFF.md`, `CLAUDE.md`, `LICENSE`, `Branding/`, `tools/`, `.gitignore`. Load order is the `.toc` order (Init, Config, data files, UI, then modules).
@@ -308,6 +312,7 @@ Observed:
 
 ## 10. Next steps
 
+0. **Session 13 restyle, in this order (the user's plan):** (a) full game restart (new fonts and textures), open `/jfs`, check the Quality of Life page and the overall look against `Reference_Mockup.html`, then the other pages, the Cooldown Combo and Fishing windows, and BugSack; (b) fix what the user reports; (c) push to GitHub (the local commit is already made); (d) build `JackiesForeverSuite-v0.3.0.zip` (section 2) for CurseForge and, if the user says so, a GitHub release v0.3.0. Do not push or release before the user has seen it in game.
 1. **Check the session 11 changes in game** (full restart, because a `.toc` line was removed): the QoL camera zoom and screen effect options still apply, and unticking one puts the old setting back; the tracker bar still updates Rep, Honor and Rank values; map pins still sit above quest icons; the new Fishing page button opens the fishing window; the friends list, shop, escape menu and options window are dark with Darkened Bars on and normal with it off. Then read `!BugGrabber.lua` for errors naming JackiesForeverSuite.
 2. **CurseForge:** confirm the v0.2.0 upload went through. If it fails again, ask for the exact error or the Network tab response.
 3. Done in session 11: GitHub release v0.2.0 (section 6). Friends download the zip from that page.

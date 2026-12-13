@@ -3,112 +3,330 @@ local addonName, ns = ...
 local mainFrame
 local navButtons = {}
 local panels = {}
-local pageTitle
+local pageTitle, titlePill
 
 ----------------------------------------------------------------------
--- Look and feel. Every size, color and font the window uses is here,
--- so the whole style can be tuned without touching the pages below.
+-- Look and feel. Every size, color, font and texture the windows use is
+-- here, so the whole style can be tuned without touching the pages below.
 ----------------------------------------------------------------------
-local WINDOW_W, WINDOW_H = 860, 540
-local SIDEBAR_W = 180
-local CONTENT_X = SIDEBAR_W + 28            -- left edge of page content
-local PAGE_W = WINDOW_W - CONTENT_X - 28    -- usable page width (624)
-local COL2 = 320                            -- x of the right-hand column on a page
+local WINDOW_W, WINDOW_H = 960, 720
+local WINDOW_RADIUS = 26                    -- corner radius of the settings window
+local WINDOW_BORDER = 3                     -- dark outline around the window
+local SIDEBAR_W = 232
+local CONTENT_X = SIDEBAR_W + 48            -- left edge of page content
+local CONTENT_RIGHT = 40                    -- space right of the page content
+local PAGE_W = WINDOW_W - CONTENT_X - CONTENT_RIGHT    -- usable page width (640)
+local COL_GAP = 28
+local COL_W = math.floor((PAGE_W - COL_GAP) / 2)       -- width of one column (306)
+local COL2 = COL_W + COL_GAP                -- x of the right-hand column (334)
 
--- Warm dark palette: chocolate page, milk-chocolate sidebar, coral accent, cream text.
+-- Turns "D9262E" into WoW's 0-1 numbers, so the table below reads like the design spec.
+local function Hex(hex, alpha)
+    return {
+        tonumber(string.sub(hex, 1, 2), 16) / 255,
+        tonumber(string.sub(hex, 3, 4), 16) / 255,
+        tonumber(string.sub(hex, 5, 6), 16) / 255,
+        alpha or 1,
+    }
+end
+
+-- Candy-cane palette: chocolate sidebar, cream pages, candy-red accents.
 local C = {
-    bg      = { 0.135, 0.098, 0.078, 1 },   -- dark chocolate page
-    sidebar = { 0.215, 0.140, 0.105, 1 },   -- milk-chocolate brown
-    border  = { 0.380, 0.255, 0.190, 1 },   -- warm brown lines
-    surface = { 0.205, 0.150, 0.118, 1 },   -- button / box fill
-    hover   = { 0.310, 0.210, 0.155, 1 },
-    text    = { 0.980, 0.940, 0.880, 1 },   -- cream
-    muted   = { 0.800, 0.650, 0.520, 1 },   -- tan
-    dim     = { 0.560, 0.430, 0.350, 1 },
-    onAccent = { 0.150, 0.095, 0.075, 1 },  -- text drawn on top of the accent color
-    accent  = { 0.900, 0.500, 0.370, 1 },   -- orange coral, like the fur
-    accentHi = { 1.000, 0.620, 0.480, 1 },  -- brighter coral for hovered primary buttons
-    red     = { 0.870, 0.150, 0.200, 1 },   -- candy-cane red, used in small touches
-    brand   = { 0.985, 0.850, 0.720, 1 },   -- cream peach, the name on the sidebar
-    navText = { 0.930, 0.810, 0.690, 1 },   -- sidebar labels
-    navDim  = { 0.700, 0.540, 0.430, 1 },
+    sidebar    = Hex("4A2A25"),   -- chocolate
+    outline    = Hex("2E1A17"),   -- darkest outline, window border
+    bg         = Hex("FBF1E4"),   -- cream page
+    cream      = Hex("F7EBDD"),   -- selected nav pill, sidebar text
+    creamHi    = Hex("FFF8EE"),   -- knob fill, scallops, text on red
+    red        = Hex("D9262E"),   -- candy red, the main accent
+    redDark    = Hex("B81E27"),   -- outlines and section labels
+    redDeep    = Hex("96141B"),   -- bottom edge of candy buttons
+    redSel     = Hex("8E1219"),   -- selected nav text
+    coral      = Hex("E8836A"),   -- top trim
+    peach1     = Hex("E8A27F"),   -- polka dots
+    peach2     = Hex("F3C9A0"),
+    peach3     = Hex("D98E6E"),
+    peach4     = Hex("F0C3A3"),
+    text       = Hex("3A211D"),   -- body text on cream
+    muted      = Hex("7A4E43"),   -- small labels
+    dim        = Hex("B39684"),   -- disabled and placeholder text
+    track      = Hex("F1DCC8"),   -- toggle and slider track, list row hover
+    trackEdge  = Hex("E2C2A8"),
+    boxFill    = Hex("FFFDF8"),   -- unchecked checkbox, inputs, lists
+    boxEdge    = Hex("B98A73"),
+    segText    = Hex("5A3530"),   -- unselected toggle option
+    btnTop     = Hex("EE4A50"),   -- candy button, light top half
+    btnTopHi   = Hex("F4676C"),   -- top half while hovered
+    btnBottom  = Hex("C21C25"),   -- candy button, darker lower half
+    btnOff     = Hex("D8C3B2"),   -- grayed-out button
+    btnOffTop  = Hex("E6D6C8"),
+    shadow     = Hex("2E1A17", 0.35),
 }
-local TEXT_SHADOW_ALPHA = 0.5
-local ROUND_TEX = "Interface\\AddOns\\" .. addonName .. "\\Media\\Round.tga"
-local ROUND_MARGIN = 8                      -- corner size in px; lower = less round
+-- Older names some pages below still use.
+C.accent  = C.redDark
+C.border  = C.boxEdge
+C.surface = C.boxFill
+C.hover   = C.track
 
--- Poppins ships inside the addon (Media folder, SIL Open Font License, see Media/OFL.txt).
-local MEDIA = "Interface\\AddOns\\" .. addonName .. "\\Media\\"
-local FONT_BODY = MEDIA .. "Poppins-Regular.ttf"
-local FONT_HEAD = MEDIA .. "Poppins-SemiBold.ttf"
+-- Polka dots: three overlapping grids, like the reference mockup.
+local SIDEBAR_DOTS = {
+    { size = 11, step = 90,  ox = 10, oy = 20, color = C.peach1 },
+    { size = 7,  step = 70,  ox = 45, oy = 55, color = C.cream },
+    { size = 15, step = 130, ox = 80, oy = 5,  color = C.peach2 },
+}
+local CONTENT_DOTS = {
+    { size = 13, step = 110, ox = 20,  oy = 30, color = C.peach1 },
+    { size = 9,  step = 80,  ox = 60,  oy = 10, color = C.peach3 },
+    { size = 19, step = 150, ox = 100, oy = 70, color = C.peach4 },
+}
+local SIDEBAR_DOT_ALPHA, CONTENT_DOT_ALPHA = 0.35, 0.18
+
+local ADDON_PATH = "Interface\\AddOns\\" .. addonName .. "\\"
+local MEDIA = ADDON_PATH .. "Media\\"
+local FONTS = ADDON_PATH .. "Fonts\\"
+local TEX_WHITE     = "Interface\\Buttons\\WHITE8X8"
+local TEX_CIRCLE    = MEDIA .. "Circle.tga"
+local TEX_ROUNDRECT = MEDIA .. "RoundRect.tga"
+local TEX_STRIPE    = MEDIA .. "StripeTile.tga"
+local TEX_SCALLOP_H = MEDIA .. "ScallopH.tga"
+local TEX_SCALLOP_V = MEDIA .. "ScallopV.tga"
+local TEX_LOGO      = MEDIA .. "Logo.tga"     -- Jackie's art: shown exactly as provided, only sized
 local QUESTION_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
+
+-- On-screen size of one 64 px stripe tile. 28 gives about 5 px red and 2 px
+-- cream; 40 gives wider stripes for the title ribbon and slider.
+local STRIPE_TILE_SMALL, STRIPE_TILE_BIG = 28, 40
+local SCALLOP_TILE = 48                     -- on-screen length of one scallop tile (two bumps)
+
+-- Fredoka (titles, buttons) and Nunito (body), SIL Open Font License, see Fonts/OFL-*.txt.
+local FONT_HEAD      = FONTS .. "Fredoka-SemiBold.ttf"
+local FONT_HEAD_BOLD = FONTS .. "Fredoka-Bold.ttf"
+local FONT_BODY      = FONTS .. "Nunito-SemiBold.ttf"
+local FONT_BODY_BOLD = FONTS .. "Nunito-Bold.ttf"
+local FONT_FALLBACK  = MEDIA .. "Poppins-SemiBold.ttf"   -- used only if a file above won't load
+local fontsMissing = false
+
+local function SamePath(a, b)
+    if not a or not b then return false end
+    return string.lower((string.gsub(a, "/", "\\"))) == string.lower((string.gsub(b, "/", "\\")))
+end
 
 local function MakeFont(name, path, size, color)
     local f = CreateFont(name)
-    f:SetFont(path, size, "")
-    f:SetTextColor(color[1], color[2], color[3], color[4])
-    f:SetShadowOffset(1, -1)
-    f:SetShadowColor(0, 0, 0, TEXT_SHADOW_ALPHA)
+    f:SetFont(FONT_FALLBACK, size, "")
+    local ok = f:SetFont(path, size, "")
+    if ok == false or not SamePath(f:GetFont(), path) then
+        f:SetFont(FONT_FALLBACK, size, "")
+        fontsMissing = true
+    end
+    f:SetTextColor(color[1], color[2], color[3], color[4] or 1)
+    f:SetShadowOffset(0, 0)
     return f
 end
-MakeFont("JFS_FontBody", FONT_BODY, 12, C.text)
-MakeFont("JFS_FontSmall", FONT_BODY, 11, C.muted)
-MakeFont("JFS_FontSection", FONT_HEAD, 10, C.accent)
-MakeFont("JFS_FontClose", FONT_BODY, 16, C.muted)
-MakeFont("JFS_FontTitle", FONT_HEAD, 19, C.text)
-MakeFont("JFS_FontBrand", FONT_HEAD, 16, C.brand)
-MakeFont("JFS_FontFooter", FONT_HEAD, 13, C.navDim)
-MakeFont("JFS_FontButton", FONT_HEAD, 13, C.onAccent)
+MakeFont("JFS_FontBody", FONT_BODY, 15, C.text)
+MakeFont("JFS_FontBodySmall", FONT_BODY, 13, C.text)
+MakeFont("JFS_FontSmall", FONT_BODY_BOLD, 13, C.muted)
+MakeFont("JFS_FontSection", FONT_HEAD, 13, C.redDark)
+MakeFont("JFS_FontTitle", FONT_HEAD_BOLD, 28, C.sidebar)
+MakeFont("JFS_FontWindowTitle", FONT_HEAD_BOLD, 22, C.sidebar)
+MakeFont("JFS_FontBrand", FONT_HEAD_BOLD, 22, C.creamHi)
+MakeFont("JFS_FontBrandSmall", FONT_BODY_BOLD, 11, C.peach2)
+MakeFont("JFS_FontFooter", FONT_HEAD, 13, C.peach2)
+MakeFont("JFS_FontButton", FONT_HEAD, 14, C.creamHi)
+MakeFont("JFS_FontClose", FONT_HEAD_BOLD, 20, C.creamHi)
+MakeFont("JFS_FontNav", FONT_BODY, 15, C.cream)
+MakeFont("JFS_FontNavSel", FONT_BODY_BOLD, 15, C.redSel)
+MakeFont("JFS_FontSeg", FONT_BODY, 14, C.segText)
+MakeFont("JFS_FontValue", FONT_HEAD, 14, C.redDark)
+
+-- Say so in chat rather than quietly showing a different font.
+ns:RegisterEvent("PLAYER_LOGIN", function()
+    if fontsMissing then
+        ns:Print("Some fonts in the Fonts folder didn't load, so Poppins is used instead. New font files need a full game restart, not just /reload.")
+    end
+end)
 
 local PAGES = {
-    { nav = "Quality of Life" },
-    { nav = "World Map" },
-    { nav = "Tracker Bar" },
-    { nav = "Dark UI" },
-    { nav = "Buff Reminders" },
-    { nav = "Macros" },
-    { nav = "Swing Timer" },
-    { nav = "DoT Calculator" },
-    { nav = "Fishing" },
+    { nav = "Quality of Life", icon = "Interface\\Icons\\INV_Misc_Bag_08" },
+    { nav = "World Map",       icon = "Interface\\Icons\\INV_Misc_Map_01" },
+    { nav = "Tracker Bar",     icon = "Interface\\Icons\\INV_Misc_Spyglass_02" },
+    { nav = "Dark UI",         icon = "Interface\\Icons\\Ability_Stealth" },
+    { nav = "Buff Reminders",  icon = "Interface\\Icons\\Spell_Holy_WordFortitude" },
+    { nav = "Macros",          icon = "Interface\\Icons\\INV_Misc_Note_01" },
+    { nav = "Swing Timer",     icon = "Interface\\Icons\\INV_Misc_PocketWatch_01" },
+    { nav = "DoT Calculator",  icon = "Interface\\Icons\\Spell_Shadow_ShadowWordPain" },
+    { nav = "Fishing",         icon = "Interface\\Icons\\Trade_Fishing" },
 }
 
 ----------------------------------------------------------------------
--- Small drawing helpers
+-- Shapes. A rounded rectangle is four quarter circles (Media/Circle.tga)
+-- plus three plain strips, so any radius works at any size. Every piece is
+-- white and tinted, so one call recolors the whole shape.
 ----------------------------------------------------------------------
-local function Fill(tex, color)
-    if tex.isRound then
-        tex:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
-    else
-        tex:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+local Shape = {}
+Shape.__index = Shape
+function Shape:SetColor(c, alpha)
+    for _, t in ipairs(self.parts) do
+        t:SetVertexColor(c[1], c[2], c[3], alpha or c[4] or 1)
     end
 end
+function Shape:SetShown(on)
+    for _, t in ipairs(self.parts) do t:SetShown(on and true or false) end
+end
+function Shape:Show() self:SetShown(true) end
+function Shape:Hide() self:SetShown(false) end
 
--- Turns a texture into a rounded-corner shape (nine-slice of Media/Round.tga).
--- If this client lacks SetTextureSliceMargins, the texture stays a flat square.
-local function MakeRound(tex)
-    if not tex.SetTextureSliceMargins then return end
-    tex:SetTexture(ROUND_TEX)
-    tex:SetTextureSliceMargins(ROUND_MARGIN, ROUND_MARGIN, ROUND_MARGIN, ROUND_MARGIN)
-    tex.isRound = true
+local CORNERS = {
+    { key = "tl", point = "TOPLEFT",     left = true,  top = true,  tc = { 0, 0.5, 0, 0.5 } },
+    { key = "tr", point = "TOPRIGHT",    left = false, top = true,  tc = { 0.5, 1, 0, 0.5 } },
+    { key = "bl", point = "BOTTOMLEFT",  left = true,  top = false, tc = { 0, 0.5, 0.5, 1 } },
+    { key = "br", point = "BOTTOMRIGHT", left = false, top = false, tc = { 0.5, 1, 0.5, 1 } },
+}
+
+-- o: layer, sub (draw sublevel, -8 to 7), radius, color, alpha, inset (all
+-- sides) or l/t/r/b, x/y (shift), to (region to fit, default the frame),
+-- square = { tr = true, ... } for corners that stay square.
+local function RoundRect(frame, o)
+    local to = o.to or frame
+    local i = o.inset or 0
+    local L, T, R, B = o.l or i, o.t or i, o.r or i, o.b or i
+    local x, y = o.x or 0, o.y or 0
+    local rad = o.radius or 6
+    local shape = setmetatable({ parts = {} }, Shape)
+    local function Piece()
+        local tex = frame:CreateTexture(nil, o.layer or "BACKGROUND", nil, o.sub or 0)
+        tex:SetTexture(TEX_WHITE)
+        shape.parts[#shape.parts + 1] = tex
+        return tex
+    end
+    for _, c in ipairs(CORNERS) do
+        local tex = Piece()
+        tex:SetSize(rad, rad)
+        tex:SetPoint(c.point, to, c.point, (c.left and L or -R) + x, (c.top and -T or B) + y)
+        if not (o.square and o.square[c.key]) then
+            tex:SetTexture(TEX_CIRCLE)
+            tex:SetTexCoord(c.tc[1], c.tc[2], c.tc[3], c.tc[4])
+        end
+    end
+    local mid = Piece()       -- full height, between the left and right corners
+    mid:SetPoint("TOPLEFT", to, "TOPLEFT", L + rad + x, -T + y)
+    mid:SetPoint("BOTTOMRIGHT", to, "BOTTOMRIGHT", -R - rad + x, B + y)
+    local left = Piece()      -- between the two left corners
+    left:SetPoint("TOPLEFT", to, "TOPLEFT", L + x, -T - rad + y)
+    left:SetPoint("BOTTOMRIGHT", to, "BOTTOMLEFT", L + rad + x, B + rad + y)
+    local right = Piece()     -- between the two right corners
+    right:SetPoint("TOPLEFT", to, "TOPRIGHT", -R - rad + x, -T - rad + y)
+    right:SetPoint("BOTTOMRIGHT", to, "BOTTOMRIGHT", -R + x, B + rad + y)
+    shape:SetColor(o.color or C.boxFill, o.alpha)
+    return shape
+end
+
+-- Fully rounded ends: the radius is half the height (the frame's height must be set first).
+local function Pill(frame, o)
+    local i = o.inset or 0
+    local h = frame:GetHeight() - (o.t or i) - (o.b or i)
+    o.radius = math.max(1, math.floor(h / 2))
+    return RoundRect(frame, o)
+end
+
+local function Circle(frame, layer, sub, size, color)
+    local tex = frame:CreateTexture(nil, layer, nil, sub)
+    tex:SetTexture(TEX_CIRCLE)
+    tex:SetSize(size, size)
+    tex:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
+    return tex
+end
+
+-- Colors a shape or a plain texture.
+local function Fill(obj, color)
+    if getmetatable(obj) == Shape then
+        obj:SetColor(color)
+    else
+        obj:SetColorTexture(color[1], color[2], color[3], color[4] or 1)
+    end
 end
 
 local function SetColor(fs, color)
     fs:SetTextColor(color[1], color[2], color[3], color[4] or 1)
 end
 
--- Flat box with a 1px border: a border-colored texture behind,
--- and a fill texture inset by 1px on top of it.
-local function AddBox(frame, fillColor, borderColor)
-    local border = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
-    border:SetAllPoints()
-    MakeRound(border)
-    Fill(border, borderColor or C.border)
-    local inner = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
-    inner:SetPoint("TOPLEFT", 1, -1)
-    inner:SetPoint("BOTTOMRIGHT", -1, 1)
-    MakeRound(inner)
-    Fill(inner, fillColor or C.surface)
-    frame.boxBorder, frame.boxFill = border, inner
+-- Clips a texture to the shape of a mask file. Returns false if the client
+-- can't (the texture then stays square).
+local function AddMask(frame, tex, file)
+    if not (frame.CreateMaskTexture and tex.AddMaskTexture) then return false end
+    local mask = frame:CreateMaskTexture()
+    mask:SetTexture(file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(tex)
+    tex:AddMaskTexture(mask)
+    return true
+end
+
+-- Candy stripes that repeat instead of stretching.
+local function StripeTexture(frame, layer, sub, tile)
+    local tex = frame:CreateTexture(nil, layer, nil, sub)
+    tex:SetTexture(TEX_STRIPE, "REPEAT", "REPEAT")
+    tex.tile = tile or STRIPE_TILE_SMALL
+    return tex
+end
+
+-- Sets texture coordinates so the stripes keep their size. x0 lets pieces
+-- sitting side by side continue one pattern.
+local function FitStripes(tex, w, h, x0)
+    local t = tex.tile
+    x0 = x0 or 0
+    tex:SetTexCoord(x0 / t, (x0 + w) / t, 0, h / t)
+end
+
+-- A pill of stripes filling holder: two round caps (masked) and a middle
+-- strip. Re-fits itself whenever holder changes size (the slider fill does).
+local function StripedPill(holder, layer, sub, tile)
+    local left = StripeTexture(holder, layer, sub, tile)
+    local mid = StripeTexture(holder, layer, sub, tile)
+    local right = StripeTexture(holder, layer, sub, tile)
+    AddMask(holder, left, TEX_CIRCLE)
+    AddMask(holder, right, TEX_CIRCLE)
+    left:SetPoint("LEFT")
+    right:SetPoint("RIGHT")
+    local function Layout()
+        local w, h = holder:GetSize()
+        if not w or not h or w <= 0 or h <= 0 then return end
+        local half = h / 2
+        left:SetSize(h, h)
+        right:SetSize(h, h)
+        mid:ClearAllPoints()
+        mid:SetPoint("TOPLEFT", half, 0)
+        mid:SetPoint("BOTTOMRIGHT", -half, 0)
+        FitStripes(left, h, h, 0)
+        FitStripes(mid, math.max(0, w - h), h, half)
+        FitStripes(right, h, h, math.max(0, w - h))
+    end
+    holder:HookScript("OnSizeChanged", Layout)
+    Layout()
+end
+
+-- Faint polka dots over an area of frame. Dots closer than margin to an edge are skipped.
+local function AddDots(frame, x0, y0, w, h, layers, alpha, margin)
+    for _, d in ipairs(layers) do
+        for gx = d.ox + d.step / 2, w, d.step do
+            for gy = d.oy + d.step / 2, h, d.step do
+                if gx > margin and gx < w - margin and gy > margin and gy < h - margin then
+                    local dot = Circle(frame, "BORDER", -8, d.size, d.color)
+                    dot:SetAlpha(alpha)
+                    dot:SetPoint("CENTER", frame, "TOPLEFT", x0 + gx, -(y0 + gy))
+                end
+            end
+        end
+    end
+end
+
+-- Rounded box with an outline: the outline color fills the whole shape and
+-- the fill color sits inside it, inset by the outline thickness.
+local function AddBox(frame, fillColor, borderColor, radius, thickness)
+    radius = radius or 8
+    thickness = thickness or 1
+    frame.boxBorder = RoundRect(frame, { sub = -7, radius = radius, color = borderColor or C.boxEdge })
+    frame.boxFill = RoundRect(frame, {
+        sub = -6, radius = math.max(1, radius - thickness), inset = thickness, color = fillColor or C.boxFill,
+    })
 end
 
 local function Text(parent, font, x, y, str)
@@ -119,45 +337,76 @@ local function Text(parent, font, x, y, str)
     return fs
 end
 
--- Small accent caps label with a hairline running to the right edge of the page.
-local function CreateSection(parent, label, y)
-    local fs = Text(parent, "JFS_FontSection", 0, y, string.upper(label))
-    local line = parent:CreateTexture(nil, "ARTWORK")
-    line:SetHeight(1)
-    line:SetPoint("LEFT", fs, "RIGHT", 10, 0)
-    line:SetWidth(math.max(1, PAGE_W - fs:GetStringWidth() - 10))
-    Fill(line, C.border)
-    return fs
+-- Section label: uppercase, dark red, no divider line.
+local function CreateSection(parent, label, y, x)
+    return Text(parent, "JFS_FontSection", x or 0, y, string.upper(label))
+end
+
+-- Round red button with a cream ring and a cream x, like a sewn-on button.
+local function CreateCloseButton(parent, size)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size, size)
+    Circle(b, "BACKGROUND", 0, size + 4, C.redDark):SetPoint("CENTER")
+    Circle(b, "BACKGROUND", 1, size, C.creamHi):SetPoint("CENTER")
+    local face = Circle(b, "BACKGROUND", 2, size - 6, C.red)
+    face:SetPoint("CENTER")
+    local x = b:CreateFontString(nil, "OVERLAY", "JFS_FontClose")
+    x:SetPoint("CENTER", 0, 1)
+    x:SetText("\195\151")     -- the multiplication sign
+    b:SetScript("OnEnter", function() face:SetVertexColor(C.btnTop[1], C.btnTop[2], C.btnTop[3], 1) end)
+    b:SetScript("OnLeave", function() face:SetVertexColor(C.red[1], C.red[2], C.red[3], 1) end)
+    return b
 end
 
 ----------------------------------------------------------------------
 -- Controls
 ----------------------------------------------------------------------
+local CHECK_SIZE = 22
+
 local function CreateCheckbox(parent, label, x, y, getter, setter)
     local cb = CreateFrame("CheckButton", nil, parent)
-    cb:SetSize(18, 18)
+    cb:SetSize(CHECK_SIZE, CHECK_SIZE)
     cb:SetPoint("TOPLEFT", x, y)
-    AddBox(cb, C.surface, C.border)
 
-    local mark = cb:CreateTexture(nil, "ARTWORK")
-    mark:SetPoint("TOPLEFT", 4, -4)
-    mark:SetPoint("BOTTOMRIGHT", -4, 4)
-    Fill(mark, C.red)
+    local shadow = RoundRect(cb, { sub = -8, radius = 7, y = -1, color = C.shadow })
+    local edge = RoundRect(cb, { sub = -7, radius = 7, color = C.boxEdge })
+    RoundRect(cb, { sub = -6, radius = 5, inset = 2, color = C.boxFill })
+    -- Checked: solid candy stripes, clipped to the rounded box.
+    local stripes = StripeTexture(cb, "ARTWORK", 0, STRIPE_TILE_SMALL)
+    stripes:SetPoint("TOPLEFT", 2, -2)
+    stripes:SetPoint("BOTTOMRIGHT", -2, 2)
+    FitStripes(stripes, CHECK_SIZE - 4, CHECK_SIZE - 4)
+    AddMask(cb, stripes, TEX_ROUNDRECT)
+    -- Faint light line along the top of a checked box.
+    local shine = cb:CreateTexture(nil, "ARTWORK", nil, 1)
+    shine:SetTexture(TEX_WHITE)
+    shine:SetVertexColor(1, 1, 1, 0.35)
+    shine:SetHeight(2)
+    shine:SetPoint("TOPLEFT", 6, -3)
+    shine:SetPoint("TOPRIGHT", -6, -3)
 
     cb.Text = cb:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
-    cb.Text:SetPoint("LEFT", cb, "RIGHT", 8, 0)
+    cb.Text:SetPoint("LEFT", cb, "RIGHT", 10, 0)
     cb.Text:SetJustifyH("LEFT")
     cb.Text:SetText(label)
     -- Let a click on the label toggle the box too.
-    cb:SetHitRectInsets(0, -(cb.Text:GetStringWidth() + 8), 0, 0)
+    cb:SetHitRectInsets(0, -(cb.Text:GetStringWidth() + 10), 0, 0)
 
     local function UpdateMark()
-        mark:SetShown(cb:GetChecked() and true or false)
+        local on = cb:GetChecked() and true or false
+        stripes:SetShown(on)
+        shine:SetShown(on)
+        shadow:SetShown(on)
+        if on then
+            edge:SetColor(C.redDeep)
+        else
+            edge:SetColor(cb.hovered and C.red or C.boxEdge)
+        end
     end
     hooksecurefunc(cb, "SetChecked", UpdateMark)
 
-    cb:SetScript("OnEnter", function(self) Fill(self.boxBorder, C.accent) end)
-    cb:SetScript("OnLeave", function(self) Fill(self.boxBorder, C.border) end)
+    cb:SetScript("OnEnter", function(self) self.hovered = true; UpdateMark() end)
+    cb:SetScript("OnLeave", function(self) self.hovered = false; UpdateMark() end)
     cb:SetScript("OnShow", function(self) self:SetChecked(getter()) end)
     cb:SetScript("OnClick", function(self)
         UpdateMark()
@@ -167,41 +416,49 @@ local function CreateCheckbox(parent, label, x, y, getter, setter)
     return cb
 end
 
--- Applies the right colors to a button for its state (normal, hovered, disabled).
--- Primary buttons are solid coral with dark text; the rest are quiet boxes.
+-- Applies the right colors to a candy button for its state (normal, hovered, grayed out).
 local function RestyleButton(btn, hovered)
     local enabled = btn:IsEnabled()
-    local fill, border, text
     if not enabled then
-        fill, border, text = C.bg, C.border, C.dim
-    elseif btn.primary then
-        fill, border, text = hovered and C.accentHi or C.accent, hovered and C.text or C.accent, C.onAccent
+        btn.edge:SetColor(C.boxEdge)
+        btn.body:SetColor(C.btnOff)
+        btn.gloss:SetColor(C.btnOffTop)
+        btn.shine:Hide()
+        btn.shadow:Hide()
     else
-        fill, border, text = hovered and C.hover or C.surface, hovered and C.accent or C.border, C.text
+        btn.edge:SetColor(C.redDeep)
+        btn.body:SetColor(hovered and C.red or C.btnBottom)
+        btn.gloss:SetColor(hovered and C.btnTopHi or C.btnTop)
+        btn.shine:Show()
+        btn.shadow:Show()
     end
-    Fill(btn.boxFill, fill)
-    Fill(btn.boxBorder, border)
-    SetColor(btn.label, text)
-    btn.glow:SetShown(hovered and enabled and true or false)
+    SetColor(btn.label, C.creamHi)
 end
 
+-- Every button is a glossy candy pill: a darker bottom edge, a lighter top
+-- half, a thin white shine and a soft shadow. primary is kept for callers
+-- but no longer changes the look.
 local function CreateButton(parent, text, x, y, w, h, onClick, primary)
     local btn = CreateFrame("Button", nil, parent)
     btn:SetPoint("TOPLEFT", x, y)
     btn:SetSize(w, h)
-    -- Soft warm glow that shows on hover, drawn first so it sits behind the box.
-    local glow = btn:CreateTexture(nil, "BACKGROUND", nil, -8)
-    glow:SetPoint("TOPLEFT", -3, 3)
-    glow:SetPoint("BOTTOMRIGHT", 3, -3)
-    MakeRound(glow)
-    Fill(glow, { C.accent[1], C.accent[2], C.accent[3], 0.28 })
-    glow:Hide()
-    AddBox(btn, C.surface, C.border)
-    local fs = btn:CreateFontString(nil, "OVERLAY", primary and "JFS_FontButton" or "JFS_FontBody")
-    fs:SetPoint("CENTER")
+    btn.shadow = Pill(btn, { sub = -8, y = -2, color = C.shadow })
+    btn.edge = Pill(btn, { sub = -7, color = C.redDeep })
+    btn.body = Pill(btn, { sub = -6, b = 3, color = C.btnBottom })
+    btn.gloss = Pill(btn, { sub = -5, l = 4, r = 4, t = 2, b = math.floor(h / 2) + 1, color = C.btnTop })
+    btn.shine = btn:CreateTexture(nil, "BACKGROUND", nil, -4)
+    btn.shine:SetTexture(TEX_WHITE)
+    btn.shine:SetVertexColor(1, 1, 1, 0.45)
+    btn.shine:SetHeight(1)
+    btn.shine:SetPoint("TOPLEFT", math.floor(h / 2), -2)
+    btn.shine:SetPoint("TOPRIGHT", -math.floor(h / 2), -2)
+
+    local fs = btn:CreateFontString(nil, "OVERLAY", "JFS_FontButton")
+    fs:SetPoint("CENTER", 0, 1)
     btn:SetFontString(fs)
     btn:SetText(text)
-    btn.glow, btn.label, btn.primary = glow, fs, primary and true or false
+    btn:SetPushedTextOffset(0, -1)
+    btn.label, btn.primary = fs, primary and true or false
     btn:SetScript("OnEnter", function(self) RestyleButton(self, true) end)
     btn:SetScript("OnLeave", function(self) RestyleButton(self, false) end)
     btn:SetScript("OnClick", onClick)
@@ -209,43 +466,42 @@ local function CreateButton(parent, text, x, y, w, h, onClick, primary)
     return btn
 end
 
--- Row of joined buttons where exactly one is active (replaces the old cycle buttons).
+-- Pill-shaped track where exactly one option is active (a glossy red pill).
+-- segW is ignored: each option is as wide as its text.
+local SEG_H, SEG_PAD = 34, 3
 local function CreateSegmented(parent, label, x, y, options, getter, setter, segW)
-    segW = segW or 90
     Text(parent, "JFS_FontSmall", x, y, label)
 
     local group = CreateFrame("Frame", nil, parent)
-    group:SetPoint("TOPLEFT", x, y - 18)
-    group:SetSize(#options * segW + 1, 24)
-    local border = group:CreateTexture(nil, "BACKGROUND")
-    border:SetAllPoints()
-    Fill(border, C.border)
+    group:SetPoint("TOPLEFT", x, y - 20)
+    group:SetSize(10, SEG_H + SEG_PAD * 2)
 
     local segs = {}
     local function Refresh()
         local cur = getter()
         for _, s in ipairs(segs) do
             s.selected = (s.value == cur)
-            Fill(s.bg, s.selected and C.accent or C.surface)
-            SetColor(s.text, s.selected and C.onAccent or C.muted)
+            s.pill:SetShown(s.selected)
+            s.gloss:SetShown(s.selected)
+            SetColor(s.text, s.selected and C.creamHi or C.segText)
         end
     end
 
+    local cx = SEG_PAD
     for i, opt in ipairs(options) do
         local s = CreateFrame("Button", nil, group)
-        s:SetPoint("TOPLEFT", 1 + (i - 1) * segW, -1)
-        s:SetSize(segW - 1, 22)
-        s.value = opt.value
-        s.bg = s:CreateTexture(nil, "BACKGROUND")
-        s.bg:SetAllPoints()
-        s.text = s:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+        s.text = s:CreateFontString(nil, "OVERLAY", "JFS_FontSeg")
         s.text:SetPoint("CENTER")
         s.text:SetText(opt.label)
+        local w = math.ceil(s.text:GetStringWidth()) + 32
+        s:SetSize(w, SEG_H)
+        s:SetPoint("TOPLEFT", cx, -SEG_PAD)
+        cx = cx + w
+        s.value = opt.value
+        s.pill = Pill(s, { sub = -6, color = C.btnBottom })
+        s.gloss = Pill(s, { sub = -5, l = 4, r = 4, t = 2, b = math.floor(SEG_H / 2) + 1, color = C.btnTop })
         s:SetScript("OnEnter", function(self)
-            if not self.selected then
-                Fill(self.bg, C.hover)
-                SetColor(self.text, C.text)
-            end
+            if not self.selected then SetColor(self.text, C.redDark) end
         end)
         s:SetScript("OnLeave", Refresh)
         s:SetScript("OnClick", function()
@@ -254,54 +510,70 @@ local function CreateSegmented(parent, label, x, y, options, getter, setter, seg
         end)
         segs[i] = s
     end
+    group:SetWidth(cx + SEG_PAD)
+    Pill(group, { sub = -8, color = C.trackEdge })
+    Pill(group, { sub = -7, inset = 2, color = C.track })
 
     group:SetScript("OnShow", Refresh)
     Refresh()
     return group
 end
 
+-- Label and value on top; a rounded track whose filled part is candy
+-- stripes; a cream knob with a dark red ring.
+local KNOB_SIZE = 24
 local function CreateSlider(parent, label, x, y, minVal, maxVal, step, getter, setter, width)
-    width = width or 240
+    width = width or COL_W
     Text(parent, "JFS_FontSmall", x, y, label)
 
-    local valText = parent:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    local valText = parent:CreateFontString(nil, "OVERLAY", "JFS_FontValue")
     valText:SetPoint("TOPRIGHT", parent, "TOPLEFT", x + width, y + 1)
-    SetColor(valText, C.accent)
 
     local slider = CreateFrame("Slider", nil, parent)
-    slider:SetPoint("TOPLEFT", x, y - 20)
-    slider:SetSize(width, 14)
+    slider:SetPoint("TOPLEFT", x, y - 22)
+    slider:SetSize(width, KNOB_SIZE)
     slider:SetOrientation("HORIZONTAL")
     slider:SetMinMaxValues(minVal, maxVal)
     slider:SetValueStep(step)
     slider:SetObeyStepOnDrag(true)
     slider:EnableMouse(true)
 
-    slider:SetThumbTexture("Interface\\Buttons\\WHITE8X8")
+    -- The real thumb is invisible; the knob frame below is drawn over it.
+    slider:SetThumbTexture(TEX_WHITE)
     local thumb = slider:GetThumbTexture()
-    thumb:SetSize(8, 14)
-    thumb:SetVertexColor(C.text[1], C.text[2], C.text[3], 1)
+    thumb:SetSize(KNOB_SIZE, KNOB_SIZE)
+    thumb:SetVertexColor(1, 1, 1, 0)
 
-    local track = slider:CreateTexture(nil, "BACKGROUND")
-    track:SetPoint("LEFT")
-    track:SetPoint("RIGHT")
-    track:SetHeight(4)
-    Fill(track, C.border)
+    local TRACK_H = 12
+    local inset = (KNOB_SIZE - TRACK_H) / 2
+    RoundRect(slider, { sub = -7, radius = TRACK_H / 2, t = inset, b = inset, color = C.track })
 
-    -- Accent fill from the left end of the track up to the thumb.
-    local fill = slider:CreateTexture(nil, "ARTWORK")
-    fill:SetPoint("LEFT", track, "LEFT")
-    fill:SetPoint("RIGHT", thumb, "CENTER")
-    fill:SetHeight(4)
-    Fill(fill, C.accent)
+    -- Filled part, from the left end up to the middle of the knob.
+    local fill = CreateFrame("Frame", nil, slider)
+    fill:SetPoint("TOPLEFT", slider, "LEFT", 0, TRACK_H / 2)
+    fill:SetPoint("BOTTOMRIGHT", thumb, "CENTER", 0, -TRACK_H / 2)
+    RoundRect(fill, { sub = -7, radius = TRACK_H / 2, color = C.redDark })
+    local stripes = CreateFrame("Frame", nil, fill)
+    stripes:SetPoint("TOPLEFT", 2, -2)
+    stripes:SetPoint("BOTTOMRIGHT", -2, 2)
+    StripedPill(stripes, "ARTWORK", 0, STRIPE_TILE_BIG)
+
+    local knob = CreateFrame("Frame", nil, slider)
+    knob:SetSize(KNOB_SIZE, KNOB_SIZE)
+    knob:SetPoint("CENTER", thumb, "CENTER")
+    knob:SetFrameLevel(fill:GetFrameLevel() + 5)
+    Circle(knob, "BACKGROUND", 0, KNOB_SIZE, C.shadow):SetPoint("CENTER", 0, -2)
+    local ring = Circle(knob, "ARTWORK", 0, KNOB_SIZE, C.redDark)
+    ring:SetPoint("CENTER")
+    Circle(knob, "ARTWORK", 1, KNOB_SIZE - 6, C.creamHi):SetPoint("CENTER")
 
     local fmt = (step >= 1) and "%d" or "%.1f"
     local function UpdateText(val)
         valText:SetText(string.format(fmt, val))
     end
 
-    slider:SetScript("OnEnter", function() thumb:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1) end)
-    slider:SetScript("OnLeave", function() thumb:SetVertexColor(C.text[1], C.text[2], C.text[3], 1) end)
+    slider:SetScript("OnEnter", function() ring:SetVertexColor(C.red[1], C.red[2], C.red[3], 1) end)
+    slider:SetScript("OnLeave", function() ring:SetVertexColor(C.redDark[1], C.redDark[2], C.redDark[3], 1) end)
     slider:SetScript("OnShow", function(self)
         local v = getter()
         -- Moving the slider to show the saved value must not count as the player
@@ -324,21 +596,22 @@ local function CreateSlider(parent, label, x, y, minVal, maxVal, step, getter, s
     return slider
 end
 
-local function CreateInput(parent, x, y, w, placeholder)
+local INPUT_H = 30
+local function CreateInput(parent, x, y, w, placeholder, h)
     local box = CreateFrame("EditBox", nil, parent)
     box:SetPoint("TOPLEFT", x, y)
-    box:SetSize(w, 24)
+    box:SetSize(w, h or INPUT_H)
     box:SetAutoFocus(false)
     box:SetFontObject("JFS_FontBody")
-    box:SetTextInsets(8, 8, 0, 0)
-    AddBox(box, C.surface, C.border)
-    box:SetScript("OnEditFocusGained", function(self) Fill(self.boxBorder, C.accent) end)
-    box:SetScript("OnEditFocusLost", function(self) Fill(self.boxBorder, C.border) end)
+    box:SetTextInsets(10, 10, 0, 0)
+    AddBox(box, C.boxFill, C.boxEdge, 8, 1)
+    box:SetScript("OnEditFocusGained", function(self) Fill(self.boxBorder, C.red) end)
+    box:SetScript("OnEditFocusLost", function(self) Fill(self.boxBorder, C.boxEdge) end)
     box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
     if placeholder then
-        local ph = box:CreateFontString(nil, "OVERLAY", "JFS_FontSmall")
-        ph:SetPoint("LEFT", 8, 0)
+        local ph = box:CreateFontString(nil, "OVERLAY", "JFS_FontBodySmall")
+        ph:SetPoint("LEFT", 10, 0)
         ph:SetText(placeholder)
         SetColor(ph, C.dim)
         local function UpdatePlaceholder()
@@ -351,29 +624,31 @@ local function CreateInput(parent, x, y, w, placeholder)
     return box
 end
 
+-- Rounded color preview. Returns the inner shape: swatch:SetColor({ r, g, b }).
+local function CreateSwatch(parent, x, y, size)
+    local holder = CreateFrame("Frame", nil, parent)
+    holder:SetPoint("TOPLEFT", x, y)
+    holder:SetSize(size, size)
+    RoundRect(holder, { sub = -7, radius = 8, color = C.boxEdge })
+    return RoundRect(holder, { sub = -6, radius = 6, inset = 2, color = C.boxFill })
+end
+
 -- Color picker row: preview swatch, a button that opens Blizzard's color wheel,
 -- and a hex box. getColor returns { r, g, b }; setColor(r, g, b) saves and applies.
+local COLOR_ROW_H = 32
 local function HexOf(c)
     return string.format("#%02X%02X%02X",
         math.floor(c.r * 255 + 0.5), math.floor(c.g * 255 + 0.5), math.floor(c.b * 255 + 0.5))
 end
 
 local function CreateColorRow(parent, x, y, buttonLabel, getColor, setColor)
-    local swatchBorder = parent:CreateTexture(nil, "BACKGROUND")
-    swatchBorder:SetSize(24, 24)
-    swatchBorder:SetPoint("TOPLEFT", x, y)
-    Fill(swatchBorder, C.border)
-
-    local swatch = parent:CreateTexture(nil, "ARTWORK")
-    swatch:SetSize(22, 22)
-    swatch:SetPoint("CENTER", swatchBorder, "CENTER")
-
-    local hexBox = CreateInput(parent, x + 154, y, 90)
+    local swatch = CreateSwatch(parent, x, y, COLOR_ROW_H)
+    local hexBox = CreateInput(parent, x + 172, y, 100, nil, COLOR_ROW_H)
     hexBox:SetMaxLetters(7)
 
     local function Refresh()
         local c = getColor()
-        swatch:SetColorTexture(c.r, c.g, c.b, 1)
+        swatch:SetColor({ c.r, c.g, c.b })
         hexBox:SetText(HexOf(c))
     end
     local function Set(r, g, b)
@@ -398,7 +673,7 @@ local function CreateColorRow(parent, x, y, buttonLabel, getColor, setColor)
     end)
 
     local original     -- color before the wheel opened, put back on Cancel
-    CreateButton(parent, buttonLabel, x + 34, y, 110, 24, function()
+    CreateButton(parent, buttonLabel, x + 42, y, 120, COLOR_ROW_H, function()
         local c = getColor()
         original = { r = c.r, g = c.g, b = c.b }
         ColorPickerFrame:SetupColorPickerAndShow({
@@ -419,29 +694,29 @@ end
 
 -- Simple dropdown: a box showing the chosen option; clicking opens the list.
 -- options = { { value = ..., label = "..." }, ... }
+local DROP_H = 30
 local function CreateDropdown(parent, label, x, y, w, options, getter, setter)
-    local ROW_H = 24
+    local ROW_H = 28
     Text(parent, "JFS_FontSmall", x, y, label)
 
     local drop = CreateFrame("Button", nil, parent)
-    drop:SetPoint("TOPLEFT", x, y - 18)
-    drop:SetSize(w, 26)
-    AddBox(drop, C.surface, C.border)
+    drop:SetPoint("TOPLEFT", x, y - 20)
+    drop:SetSize(w, DROP_H)
+    AddBox(drop, C.boxFill, C.boxEdge, 8, 1)
     local text = drop:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
-    text:SetPoint("LEFT", 10, 0)
-    text:SetPoint("RIGHT", -24, 0)
+    text:SetPoint("LEFT", 12, 0)
+    text:SetPoint("RIGHT", -28, 0)
     text:SetJustifyH("LEFT")
-    local arrow = drop:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
-    arrow:SetPoint("RIGHT", -10, 0)
+    local arrow = drop:CreateFontString(nil, "OVERLAY", "JFS_FontSmall")
+    arrow:SetPoint("RIGHT", -12, 0)
     arrow:SetText("v")
-    SetColor(arrow, C.muted)
 
     local list = CreateFrame("Frame", nil, parent)
-    list:SetPoint("TOPLEFT", drop, "BOTTOMLEFT", 0, -2)
-    list:SetSize(w, #options * ROW_H + 2)
+    list:SetPoint("TOPLEFT", drop, "BOTTOMLEFT", 0, -4)
+    list:SetSize(w, #options * ROW_H + 8)
     list:SetFrameLevel(parent:GetFrameLevel() + 20)
     list:EnableMouse(true)          -- stops clicks falling through to the page below
-    AddBox(list, C.bg, C.accent)
+    AddBox(list, C.boxFill, C.boxEdge, 10, 1)
     list:Hide()
 
     local function Refresh()
@@ -453,14 +728,12 @@ local function CreateDropdown(parent, label, x, y, w, options, getter, setter)
 
     for i, opt in ipairs(options) do
         local row = CreateFrame("Button", nil, list)
-        row:SetPoint("TOPLEFT", 1, -1 - (i - 1) * ROW_H)
-        row:SetSize(w - 2, ROW_H)
-        local hover = row:CreateTexture(nil, "BACKGROUND")
-        hover:SetAllPoints()
-        Fill(hover, C.hover)
+        row:SetPoint("TOPLEFT", 4, -4 - (i - 1) * ROW_H)
+        row:SetSize(w - 8, ROW_H)
+        local hover = RoundRect(row, { radius = 7, color = C.track })
         hover:Hide()
         local rowText = row:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
-        rowText:SetPoint("LEFT", 10, 0)
+        rowText:SetPoint("LEFT", 8, 0)
         rowText:SetText(opt.label)
         row:SetScript("OnEnter", function() hover:Show() end)
         row:SetScript("OnLeave", function() hover:Hide() end)
@@ -471,13 +744,24 @@ local function CreateDropdown(parent, label, x, y, w, options, getter, setter)
         end)
     end
 
-    drop:SetScript("OnEnter", function(self) Fill(self.boxBorder, C.accent) end)
-    drop:SetScript("OnLeave", function(self) Fill(self.boxBorder, C.border) end)
+    drop:SetScript("OnEnter", function(self) Fill(self.boxBorder, C.red) end)
+    drop:SetScript("OnLeave", function(self) Fill(self.boxBorder, C.boxEdge) end)
     drop:SetScript("OnClick", function() list:SetShown(not list:IsShown()) end)
     parent:HookScript("OnShow", Refresh)
     parent:HookScript("OnHide", function() list:Hide() end)
     Refresh()
     return drop
+end
+
+-- A small window (Cooldown Combo, Fishing): cream, rounded, dark outline,
+-- title top left and the round close button top right.
+local function StyleSmallWindow(f, title)
+    AddBox(f, C.bg, C.outline, 18, WINDOW_BORDER)
+    Text(f, "JFS_FontWindowTitle", 20, -20, title)
+    local close = CreateCloseButton(f, 26)
+    close:SetPoint("TOPRIGHT", -14, -16)
+    close:SetScript("OnClick", function() f:Hide() end)
+    return close
 end
 
 ----------------------------------------------------------------------
@@ -495,7 +779,8 @@ end
 -- flyout of its ranks. Clicking the spell itself picks no rank, which the
 -- macro writes as the bare name, so WoW casts the highest rank.
 ----------------------------------------------------------------------
-local POPUP_ROW_H, POPUP_ROWS, FLYOUT_ROWS = 24, 10, 12
+local POPUP_ROW_H, POPUP_ROWS, FLYOUT_ROWS = 26, 10, 12
+local POPUP_PAD = 4                  -- space between a list's rounded edge and its rows
 local HOVER_DELAY = 0.3
 local NONE_ENTRY = { name = "None", none = true }
 local popup, flyout, catcher        -- built on first use
@@ -503,15 +788,13 @@ local popup, flyout, catcher        -- built on first use
 local function MakeListRow(parent, width)
     local row = CreateFrame("Button", nil, parent)
     row:SetSize(width, POPUP_ROW_H)
-    row.hover = row:CreateTexture(nil, "BACKGROUND")
-    row.hover:SetAllPoints()
-    Fill(row.hover, C.hover)
+    row.hover = RoundRect(row, { radius = 7, color = C.track })
     row.hover:Hide()
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(18, 18)
     row.icon:SetPoint("LEFT", 6, 0)
     row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    row.text = row:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+    row.text = row:CreateFontString(nil, "OVERLAY", "JFS_FontBodySmall")
     row.text:SetPoint("LEFT", row.icon, "RIGHT", 8, 0)
     return row
 end
@@ -530,7 +813,7 @@ local function ShowFlyout(row, entry)
     flyout:ClearAllPoints()
     flyout:SetPoint("TOPLEFT", row, "TOPRIGHT", 2, 1)
     local count = math.min(#entry.ranks, FLYOUT_ROWS)
-    flyout:SetSize(130, count * POPUP_ROW_H + 2)
+    flyout:SetSize(140, count * POPUP_ROW_H + POPUP_PAD * 2)
     for i, r in ipairs(flyout.rows) do
         local rank = entry.ranks[i]
         if i <= count and rank then
@@ -574,7 +857,7 @@ local function BuildPopup()
     popup:SetClampedToScreen(true)
     popup:EnableMouse(true)
     popup:EnableMouseWheel(true)
-    AddBox(popup, C.bg, C.accent)
+    AddBox(popup, C.boxFill, C.boxEdge, 10, 1)
     popup:Hide()
     popup.offset, popup.data, popup.rows = 0, {}, {}
 
@@ -583,12 +866,12 @@ local function BuildPopup()
     flyout:SetFrameLevel(20)
     flyout:SetClampedToScreen(true)
     flyout:EnableMouse(true)
-    AddBox(flyout, C.bg, C.accent)
+    AddBox(flyout, C.boxFill, C.boxEdge, 10, 1)
     flyout:Hide()
     flyout.rows = {}
     for i = 1, FLYOUT_ROWS do
-        local r = MakeListRow(flyout, 128)
-        r:SetPoint("TOPLEFT", 1, -1 - (i - 1) * POPUP_ROW_H)
+        local r = MakeListRow(flyout, 140 - POPUP_PAD * 2)
+        r:SetPoint("TOPLEFT", POPUP_PAD, -POPUP_PAD - (i - 1) * POPUP_ROW_H)
         r:SetScript("OnEnter", function(self) self.hover:Show() end)
         r:SetScript("OnLeave", function(self) self.hover:Hide() end)
         r:SetScript("OnClick", function(self) PickFromPopup(self.entry, self.rank) end)
@@ -597,8 +880,8 @@ local function BuildPopup()
 
     local hoverToken = 0            -- bumped on every enter/leave, so a stale timer does nothing
     for i = 1, POPUP_ROWS do
-        local row = MakeListRow(popup, 298)
-        row:SetPoint("TOPLEFT", 1, -1 - (i - 1) * POPUP_ROW_H)
+        local row = MakeListRow(popup, 300 - POPUP_PAD * 2)
+        row:SetPoint("TOPLEFT", POPUP_PAD, -POPUP_PAD - (i - 1) * POPUP_ROW_H)
         row:SetScript("OnEnter", function(self)
             self.hover:Show()
             hoverToken = hoverToken + 1
@@ -660,8 +943,8 @@ end
 local function CreateSpellPicker(parent, x, y, w, getList, onChange, optional)
     local drop = CreateFrame("Button", nil, parent)
     drop:SetPoint("TOPLEFT", x, y)
-    drop:SetSize(w, 28)
-    AddBox(drop, C.surface, C.border)
+    drop:SetSize(w, 32)
+    AddBox(drop, C.boxFill, C.boxEdge, 8, 1)
     local icon = drop:CreateTexture(nil, "ARTWORK")
     icon:SetSize(20, 20)
     icon:SetPoint("LEFT", 5, 0)
@@ -708,8 +991,8 @@ local function CreateSpellPicker(parent, x, y, w, getList, onChange, optional)
         self.pick = nil
     end
 
-    drop:SetScript("OnEnter", function(self) Fill(self.boxBorder, C.accent) end)
-    drop:SetScript("OnLeave", function(self) Fill(self.boxBorder, C.border) end)
+    drop:SetScript("OnEnter", function(self) Fill(self.boxBorder, C.red) end)
+    drop:SetScript("OnLeave", function(self) Fill(self.boxBorder, C.boxEdge) end)
     drop:SetScript("OnClick", function(self)
         if not popup then BuildPopup() end
         if popup:IsShown() and popup.owner == self then
@@ -725,7 +1008,7 @@ local function CreateSpellPicker(parent, x, y, w, getList, onChange, optional)
         popup.owner, popup.data, popup.offset = self, data, 0
         popup:ClearAllPoints()
         popup:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -2)
-        popup:SetSize(300, math.min(#data, POPUP_ROWS) * POPUP_ROW_H + 2)
+        popup:SetSize(300, math.min(#data, POPUP_ROWS) * POPUP_ROW_H + POPUP_PAD * 2)
         popup.RefreshRows()
         catcher:Show()
         popup:Show()
@@ -747,8 +1030,8 @@ local MAX_COMBO_ROWS = 4
 -- Small trash-can button drawn from plain rectangles.
 local function CreateTrashButton(parent, onClick)
     local b = CreateFrame("Button", nil, parent)
-    b:SetSize(28, 28)
-    AddBox(b, C.surface, C.border)
+    b:SetSize(32, 32)
+    AddBox(b, C.boxFill, C.boxEdge, 8, 1)
     local parts = {}
     local function Part(layer, w, h, ox, oy, color)
         local t = b:CreateTexture(nil, layer)
@@ -778,7 +1061,7 @@ local function BuildComboWindow(db)
     local function Module() return ns.modules.MacroMaker end
     local f = CreateFrame("Frame", "JFSComboFrame", UIParent)
     comboFrame = f
-    f:SetSize(440, 400)
+    f:SetSize(460, 400)
     f:SetPoint("CENTER", 120, 0)
     f:SetFrameStrata("DIALOG")
     f:SetToplevel(true)
@@ -788,20 +1071,9 @@ local function BuildComboWindow(db)
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    AddBox(f, C.bg, C.border)
     table.insert(UISpecialFrames, "JFSComboFrame")   -- Escape closes it
     f:Hide()
-
-    Text(f, "JFS_FontTitle", 20, -18, "Cooldown Combo")
-    local close = CreateFrame("Button", nil, f)
-    close:SetSize(26, 26)
-    close:SetPoint("TOPRIGHT", -10, -10)
-    local closeText = close:CreateFontString(nil, "OVERLAY", "JFS_FontClose")
-    closeText:SetPoint("CENTER")
-    closeText:SetText("x")
-    close:SetScript("OnEnter", function() SetColor(closeText, C.red) end)
-    close:SetScript("OnLeave", function() SetColor(closeText, C.muted) end)
-    close:SetScript("OnClick", function() f:Hide() end)
+    StyleSmallWindow(f, "Cooldown Combo")
 
     local cdb = db.macroMaker.combo
     local spells = {}
@@ -824,7 +1096,7 @@ local function BuildComboWindow(db)
         local row = L.rows[L.count]
         if not row then
             row = {}
-            row.picker = CreateSpellPicker(f, 0, 0, 364, L.getList, function() Update() end, true)
+            row.picker = CreateSpellPicker(f, 0, 0, 380, L.getList, function() Update() end, true)
             row.picker.placeholder = L.placeholder
             row.trash = CreateTrashButton(f, function() RemoveRow(L, row) end)
             L.rows[L.count] = row
@@ -854,13 +1126,13 @@ local function BuildComboWindow(db)
     end
 
     local abilityLabel = Text(f, "JFS_FontSmall", 20, -62, "Ability")
-    local abilityPick = CreateSpellPicker(f, 20, -80, 400, GetSpells, function() Update() end)
+    local abilityPick = CreateSpellPicker(f, 20, -86, 420, GetSpells, function() Update() end)
 
     local spellHeader = Text(f, "JFS_FontSmall", 20, -130, "Off-GCD spells")
 
     local gearLabel = Text(f, "JFS_FontSmall", 20, -200, "Gear")
     local gearBoxes = {}
-    local gearX = { 20, 120, 220, 330 }
+    local gearX = { 20, 120, 220, 340 }
     for i, g in ipairs(Module().GEAR_SLOTS) do
         gearBoxes[i] = CreateCheckbox(f, g.label, gearX[i], -220,
             function() return cdb[g.key] end,
@@ -869,12 +1141,12 @@ local function BuildComboWindow(db)
 
     local itemHeader = Text(f, "JFS_FontSmall", 20, -260, "Items")
 
-    local preview = Text(f, "JFS_FontBody", 20, -300)
-    preview:SetWidth(400)
+    local preview = Text(f, "JFS_FontBodySmall", 20, -300)
+    preview:SetWidth(420)
     preview:SetJustifyV("TOP")
     SetColor(preview, C.muted)
     local status = Text(f, "JFS_FontBody", 20, -330)
-    status:SetWidth(400)
+    status:SetWidth(420)
     local generate
 
     local function Gather()
@@ -903,20 +1175,20 @@ local function BuildComboWindow(db)
         local function PlaceRows(L, y)
             for i = 1, L.count do
                 Place(L.rows[i].picker, 20, y)
-                Place(L.rows[i].trash, 392, y)
-                y = y - 34
+                Place(L.rows[i].trash, 408, y)
+                y = y - 40
             end
             return y
         end
-        local y = -62
+        local y = -66
         Place(abilityLabel, 20, y)
-        Place(abilityPick, 20, y - 18)
-        y = y - 18 - 28 - 20
+        Place(abilityPick, 20, y - 20)
+        y = y - 20 - 32 - 20
         Place(spellHeader, 20, y)
         y = PlaceRows(spellList, y - 22) - 6
         Place(gearLabel, 20, y)
-        for i, box in ipairs(gearBoxes) do Place(box, gearX[i], y - 20) end
-        y = y - 20 - 18 - 22
+        for i, box in ipairs(gearBoxes) do Place(box, gearX[i], y - 22) end
+        y = y - 22 - 22 - 22
         Place(itemHeader, 20, y)
         y = PlaceRows(itemList, y - 22) - 6
         Place(preview, 20, y)
@@ -924,7 +1196,7 @@ local function BuildComboWindow(db)
         Place(status, 20, y)
         y = y - 40
         Place(generate, 20, y)
-        y = y - 36 - 20
+        y = y - 40 - 22
         f:SetHeight(-y)
     end
 
@@ -955,10 +1227,10 @@ local function BuildComboWindow(db)
         Layout()
     end
 
-    generate = CreateButton(f, "Generate Combo Macro", 20, -360, 400, 36, function()
+    generate = CreateButton(f, "Generate Combo Macro", 20, -360, 420, 40, function()
         local ok, msg = Module():CreateComboMacro(Gather())
         status:SetText(msg or "")
-        SetColor(status, ok and C.accent or C.red)
+        SetColor(status, ok and C.text or C.red)
     end, true)
 
     f:SetScript("OnShow", function()
@@ -993,46 +1265,59 @@ local function SelectTab(index)
         b:SetSelected(i == index)
     end
     pageTitle:SetText(PAGES[index].nav)
+    titlePill:SetWidth(math.ceil(pageTitle:GetStringWidth()) + 50)
 end
 
-local function CreateNavButton(parent, index, label)
+local NAV_W, NAV_H, NAV_GAP = SIDEBAR_W - 36, 37, 4
+local NAV_TOP = -186                         -- first nav row, from the top of the sidebar
+local NAV_ICON = 26
+
+local function CreateNavButton(parent, index, page)
     local nav = CreateFrame("Button", nil, parent)
-    nav:SetSize(SIDEBAR_W, 32)
-    nav:SetPoint("TOPLEFT", 0, -86 - (index - 1) * 34)
+    nav:SetSize(NAV_W, NAV_H)
+    nav:SetPoint("TOPLEFT", 18 - WINDOW_BORDER, NAV_TOP - (index - 1) * (NAV_H + NAV_GAP))
 
-    nav.bg = nav:CreateTexture(nil, "BACKGROUND")
-    nav.bg:SetAllPoints()
-    nav.bg:SetColorTexture(1, 1, 1, 0)
+    nav.pill = Pill(nav, { sub = -7, color = C.cream })            -- selected
+    nav.hover = Pill(nav, { sub = -6, color = C.creamHi, alpha = 0.10 })
+    nav.hover:Hide()
 
-    nav.bar = nav:CreateTexture(nil, "ARTWORK")
-    nav.bar:SetPoint("TOPLEFT")
-    nav.bar:SetPoint("BOTTOMLEFT")
-    nav.bar:SetWidth(3)
-    Fill(nav.bar, C.red)
+    -- Game icon with rounded corners and a thin dark outline.
+    local holder = CreateFrame("Frame", nil, nav)
+    holder:SetSize(NAV_ICON, NAV_ICON)
+    holder:SetPoint("LEFT", 6, 0)
+    RoundRect(holder, { sub = -7, radius = 8, color = C.outline })
+    local icon = holder:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", 2, -2)
+    icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    icon:SetTexture(page.icon)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    AddMask(holder, icon, TEX_ROUNDRECT)
 
-    nav.text = nav:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
-    nav.text:SetPoint("LEFT", 22, 0)
-    nav.text:SetText(label)
+    nav.text = nav:CreateFontString(nil, "OVERLAY", "JFS_FontNav")
+    nav.text:SetPoint("LEFT", holder, "RIGHT", 10, 0)
+    nav.text:SetText(page.nav)
+
+    -- Small round candy-stripe dot at the right end of the selected row.
+    local dot = CreateFrame("Frame", nil, nav)
+    dot:SetSize(14, 14)
+    dot:SetPoint("RIGHT", -12, 0)
+    local dotTex = StripeTexture(dot, "ARTWORK", 0, 20)
+    dotTex:SetAllPoints()
+    FitStripes(dotTex, 14, 14)
+    AddMask(dot, dotTex, TEX_CIRCLE)
 
     function nav:SetSelected(on)
         self.selected = on
-        self.bar:SetShown(on)
-        if on then
-            Fill(self.bg, C.bg)
-            SetColor(self.text, C.text)          -- cream when selected
-        else
-            self.bg:SetColorTexture(1, 1, 1, 0)
-            SetColor(self.text, C.navText)
-        end
+        self.pill:SetShown(on)
+        self.hover:Hide()
+        dot:SetShown(on)
+        self.text:SetFontObject(on and "JFS_FontNavSel" or "JFS_FontNav")
     end
 
     nav:SetScript("OnEnter", function(self)
-        if not self.selected then
-            Fill(self.bg, C.hover)
-            SetColor(self.text, C.brand)
-        end
+        if not self.selected then self.hover:Show() end
     end)
-    nav:SetScript("OnLeave", function(self) self:SetSelected(self.selected) end)
+    nav:SetScript("OnLeave", function(self) self.hover:Hide() end)
     nav:SetScript("OnClick", function() SelectTab(index) end)
     return nav
 end
@@ -1050,48 +1335,98 @@ local function BuildSettingsWindow()
     mainFrame:RegisterForDrag("LeftButton")
     mainFrame:SetScript("OnDragStart", mainFrame.StartMoving)
     mainFrame:SetScript("OnDragStop", mainFrame.StopMovingOrSizing)
-    AddBox(mainFrame, C.bg, C.border)
+
+    -- Soft drop shadow (two faint layers), dark outline, cream page.
+    RoundRect(mainFrame, { sub = -8, radius = WINDOW_RADIUS + 8, inset = -8, y = -10, color = C.outline, alpha = 0.16 })
+    RoundRect(mainFrame, { sub = -8, radius = WINDOW_RADIUS + 3, inset = -3, y = -5, color = C.outline, alpha = 0.22 })
+    RoundRect(mainFrame, { sub = -7, radius = WINDOW_RADIUS, color = C.outline })
+    RoundRect(mainFrame, { sub = -6, radius = WINDOW_RADIUS - WINDOW_BORDER, inset = WINDOW_BORDER, color = C.bg })
+    AddDots(mainFrame, SIDEBAR_W, WINDOW_BORDER, WINDOW_W - SIDEBAR_W - WINDOW_BORDER,
+        WINDOW_H - 2 * WINDOW_BORDER, CONTENT_DOTS, CONTENT_DOT_ALPHA, 28)
+
+    -- Top trim: a coral strip with cream scallops hanging down. Its right end
+    -- follows the window's rounded corner (the top rows of a quarter circle).
+    local TRIM_H = 14
+    local corner = WINDOW_RADIUS - WINDOW_BORDER
+    local trimW = WINDOW_W - WINDOW_BORDER - corner - SIDEBAR_W
+    local trim = mainFrame:CreateTexture(nil, "ARTWORK", nil, 0)
+    trim:SetTexture(TEX_WHITE)
+    trim:SetVertexColor(C.coral[1], C.coral[2], C.coral[3], 1)
+    trim:SetPoint("TOPLEFT", SIDEBAR_W, -WINDOW_BORDER)
+    trim:SetSize(trimW, TRIM_H)
+    local trimCorner = mainFrame:CreateTexture(nil, "ARTWORK", nil, 0)
+    trimCorner:SetTexture(TEX_CIRCLE)
+    trimCorner:SetVertexColor(C.coral[1], C.coral[2], C.coral[3], 1)
+    trimCorner:SetSize(corner, TRIM_H)
+    trimCorner:SetPoint("TOPRIGHT", -WINDOW_BORDER, -WINDOW_BORDER)
+    trimCorner:SetTexCoord(0.5, 1, 0, 0.5 * TRIM_H / corner)
+    local scallops = mainFrame:CreateTexture(nil, "ARTWORK", nil, 1)
+    scallops:SetTexture(TEX_SCALLOP_H, "REPEAT", "CLAMP")
+    scallops:SetVertexColor(C.creamHi[1], C.creamHi[2], C.creamHi[3], 1)
+    scallops:SetPoint("TOPLEFT", SIDEBAR_W, -WINDOW_BORDER)
+    scallops:SetSize(trimW, TRIM_H)
+    scallops:SetTexCoord(0, trimW / SCALLOP_TILE, 0, 1)
 
     -- Frames listed here close when Escape is pressed.
     table.insert(UISpecialFrames, "JackiesForeverSuiteFrame")
     mainFrame:Hide()
 
-    -- Sidebar
+    -- Sidebar: chocolate, rounded on the left like the window, with faint dots.
     local sidebar = CreateFrame("Frame", nil, mainFrame)
-    sidebar:SetPoint("TOPLEFT", 1, -1)
-    sidebar:SetPoint("BOTTOMLEFT", 1, 1)
-    sidebar:SetWidth(SIDEBAR_W - 1)
-    local sideBg = sidebar:CreateTexture(nil, "BACKGROUND")
-    sideBg:SetAllPoints()
-    MakeRound(sideBg)                 -- rounded so it follows the window's corners
-    Fill(sideBg, C.sidebar)
-    local sideFill = sidebar:CreateTexture(nil, "BACKGROUND")   -- squares off the right edge
-    sideFill:SetPoint("TOPRIGHT")
-    sideFill:SetPoint("BOTTOMRIGHT")
-    sideFill:SetWidth(ROUND_MARGIN * 2)
-    Fill(sideFill, C.sidebar)
-    local sideLine = sidebar:CreateTexture(nil, "ARTWORK")
-    sideLine:SetPoint("TOPRIGHT")
-    sideLine:SetPoint("BOTTOMRIGHT")
-    sideLine:SetWidth(1)
-    Fill(sideLine, C.border)
-    local brandSmall = Text(sidebar, "JFS_FontSmall", 22, -24, "JACKIE'S")
-    SetColor(brandSmall, C.navDim)
-    Text(sidebar, "JFS_FontBrand", 22, -40, "Forever Suite")
+    sidebar:SetPoint("TOPLEFT", WINDOW_BORDER, -WINDOW_BORDER)
+    sidebar:SetPoint("BOTTOMLEFT", WINDOW_BORDER, WINDOW_BORDER)
+    sidebar:SetWidth(SIDEBAR_W - WINDOW_BORDER)
+    RoundRect(sidebar, {
+        sub = -8, radius = WINDOW_RADIUS - WINDOW_BORDER, square = { tr = true, br = true }, color = C.sidebar,
+    })
+    AddDots(sidebar, 0, 0, SIDEBAR_W - WINDOW_BORDER, WINDOW_H - 2 * WINDOW_BORDER,
+        SIDEBAR_DOTS, SIDEBAR_DOT_ALPHA, 14)
+
+    -- Seam: a column of cream scallops where the sidebar meets the page.
+    local seam = CreateFrame("Frame", nil, mainFrame)
+    seam:SetPoint("TOPLEFT", SIDEBAR_W, -WINDOW_BORDER)
+    seam:SetPoint("BOTTOMLEFT", SIDEBAR_W, WINDOW_BORDER)
+    seam:SetWidth(14)
+    local seamBg = seam:CreateTexture(nil, "BACKGROUND")
+    seamBg:SetAllPoints()
+    Fill(seamBg, C.sidebar)
+    local seamH = WINDOW_H - 2 * WINDOW_BORDER
+    local seamScallops = seam:CreateTexture(nil, "ARTWORK")
+    seamScallops:SetTexture(TEX_SCALLOP_V, "CLAMP", "REPEAT")
+    seamScallops:SetVertexColor(C.creamHi[1], C.creamHi[2], C.creamHi[3], 1)
+    seamScallops:SetAllPoints()
+    seamScallops:SetTexCoord(0, 1, 0, seamH / SCALLOP_TILE)
+
+    -- Logo and name.
+    local logo = sidebar:CreateTexture(nil, "ARTWORK")
+    logo:SetTexture(TEX_LOGO)
+    logo:SetSize(96, 96)
+    logo:SetPoint("TOP", 0, -(30 - WINDOW_BORDER))
+    local brandSmall = sidebar:CreateFontString(nil, "OVERLAY", "JFS_FontBrandSmall")
+    brandSmall:SetPoint("TOP", logo, "BOTTOM", 0, -8)
+    brandSmall:SetText("JACKIE'S")
+    local brand = sidebar:CreateFontString(nil, "OVERLAY", "JFS_FontBrand")
+    brand:SetPoint("TOP", brandSmall, "BOTTOM", 0, -2)
+    brand:SetText("Forever Suite")
 
     for i, page in ipairs(PAGES) do
-        navButtons[i] = CreateNavButton(sidebar, i, page.nav)
+        navButtons[i] = CreateNavButton(sidebar, i, page)
     end
 
-    local reloadBtn = CreateButton(sidebar, "Reload UI", 0, 0, SIDEBAR_W - 40, 26, function()
+    local footer = sidebar:CreateFontString(nil, "OVERLAY", "JFS_FontFooter")
+    footer:SetPoint("BOTTOM", sidebar, "BOTTOM", 0, 22 - WINDOW_BORDER)
+    footer:SetText("/jfs")
+
+    local SIDE_BTN_H = 36
+    local reloadBtn = CreateButton(sidebar, "Reload UI", 0, 0, NAV_W, SIDE_BTN_H, function()
         ReloadUI()
     end)
     reloadBtn:ClearAllPoints()
-    reloadBtn:SetPoint("BOTTOMLEFT", 20, 46)
+    reloadBtn:SetPoint("BOTTOMLEFT", 18 - WINDOW_BORDER, 45 - WINDOW_BORDER)
 
     -- Quick Keybind: the same thing Blizzard's options button does (it closes
     -- the options panel and shows QuickKeybindFrame). We close our window first.
-    local quickBindBtn = CreateButton(sidebar, "Quick Keybind", 0, 0, SIDEBAR_W - 40, 26, function()
+    local quickBindBtn = CreateButton(sidebar, "Quick Keybind", 0, 0, NAV_W, SIDE_BTN_H, function()
         if ns:IsCombatLocked() then
             ns:Print("Quick Keybind can't be opened in combat.")
             return
@@ -1107,41 +1442,36 @@ local function BuildSettingsWindow()
         QuickKeybindFrame:Show()
     end)
     quickBindBtn:ClearAllPoints()
-    quickBindBtn:SetPoint("BOTTOMLEFT", 20, 78)
-
-    local footer = sidebar:CreateFontString(nil, "OVERLAY", "JFS_FontSmall")
-    footer:SetFontObject("JFS_FontFooter")
-    footer:SetPoint("BOTTOM", sidebar, "BOTTOM", 0, 20)
-    footer:SetText("/jfs")
-    SetColor(footer, C.navDim)
+    quickBindBtn:SetPoint("BOTTOMLEFT", reloadBtn, "TOPLEFT", 0, 10)
 
     -- Close button
-    local closeBtn = CreateFrame("Button", nil, mainFrame)
-    closeBtn:SetSize(26, 26)
-    closeBtn:SetPoint("TOPRIGHT", -12, -12)
-    local closeText = closeBtn:CreateFontString(nil, "OVERLAY", "JFS_FontClose")
-    closeText:SetPoint("CENTER")
-    closeText:SetText("x")
-    closeBtn:SetScript("OnEnter", function() SetColor(closeText, C.red) end)
-    closeBtn:SetScript("OnLeave", function() SetColor(closeText, C.muted) end)
+    local closeBtn = CreateCloseButton(mainFrame, 34)
+    closeBtn:SetPoint("TOPRIGHT", -22, -24)
     closeBtn:SetScript("OnClick", function() mainFrame:Hide() end)
 
-    -- Page header
-    pageTitle = Text(mainFrame, "JFS_FontTitle", CONTENT_X, -26)
-    -- Candy-cane stripe under the page title: red and cream blocks in a row.
-    local STRIPE_W, STRIPE_H = 8, 3
-    local stripeCount = math.floor(PAGE_W / STRIPE_W)
-    for i = 0, stripeCount - 1 do
-        local seg = mainFrame:CreateTexture(nil, "ARTWORK")
-        seg:SetPoint("TOPLEFT", CONTENT_X + i * STRIPE_W, -76)
-        seg:SetSize(STRIPE_W, STRIPE_H)
-        Fill(seg, (i % 2 == 0) and C.red or C.text)
-    end
+    -- Page title: a candy-stripe ribbon with a cream pill holding the page name.
+    local ribbon = CreateFrame("Frame", nil, mainFrame)
+    ribbon:SetPoint("TOPLEFT", CONTENT_X, -60)
+    ribbon:SetSize(PAGE_W - 60, 16)
+    Pill(ribbon, { sub = -7, color = C.redDark })
+    local ribbonStripes = CreateFrame("Frame", nil, ribbon)
+    ribbonStripes:SetPoint("TOPLEFT", 2, -2)
+    ribbonStripes:SetPoint("BOTTOMRIGHT", -2, 2)
+    StripedPill(ribbonStripes, "ARTWORK", 0, STRIPE_TILE_BIG)
+
+    titlePill = CreateFrame("Frame", nil, mainFrame)
+    titlePill:SetSize(200, 50)
+    titlePill:SetPoint("LEFT", ribbon, "LEFT", 18, 0)
+    titlePill:SetFrameLevel(ribbon:GetFrameLevel() + 5)
+    Pill(titlePill, { sub = -7, color = C.redDark })
+    Pill(titlePill, { sub = -6, inset = 3, color = C.bg })
+    pageTitle = titlePill:CreateFontString(nil, "OVERLAY", "JFS_FontTitle")
+    pageTitle:SetPoint("CENTER", 0, 1)
 
     for i = 1, #PAGES do
         local panel = CreateFrame("Frame", nil, mainFrame)
-        panel:SetPoint("TOPLEFT", CONTENT_X, -96)
-        panel:SetPoint("BOTTOMRIGHT", -28, 24)
+        panel:SetPoint("TOPLEFT", CONTENT_X, -112)
+        panel:SetPoint("BOTTOMRIGHT", -CONTENT_RIGHT, 24)
         panel:Hide()
         panels[i] = panel
     end
@@ -1155,21 +1485,21 @@ local function BuildSettingsWindow()
         local pauseKeys = { { label = "Shift", value = "SHIFT" }, { label = "Alt", value = "ALT" } }
 
         CreateSection(p, "General", 0)
-        CreateCheckbox(p, "Enable QoL Module", 0, -24,
+        CreateCheckbox(p, "Enable QoL Module", 0, -26,
             function() return db.qol.enabled end,
             function(v) db.qol.enabled = v; ApplyCVars() end)
-        CreateCheckbox(p, "Faster Auto-Loot", COL2, -24,
+        CreateCheckbox(p, "Faster Auto-Loot", COL2, -26,
             function() return db.qol.fasterAutoLoot end,
             function(v) db.qol.fasterAutoLoot = v end)
 
-        CreateSection(p, "Vendors", -56)
-        CreateCheckbox(p, "Auto-Sell Grey Junk", 0, -80,
+        CreateSection(p, "Vendors", -76)
+        CreateCheckbox(p, "Auto-Sell Grey Junk", 0, -102,
             function() return db.qol.autoSellJunk end,
             function(v) db.qol.autoSellJunk = v end)
-        CreateSegmented(p, "Hold to pause selling", COL2, -76, pauseKeys,
+        CreateSegmented(p, "Hold to pause selling", COL2, -102, pauseKeys,
             function() return db.qol.sellModifier end,
             function(v) db.qol.sellModifier = v end, 70)
-        CreateSegmented(p, "Auto-repair", 0, -110,
+        CreateSegmented(p, "Auto-repair", 0, -136,
             {
                 { label = "Guild First", value = "guild_first" },
                 { label = "Personal", value = "personal_only" },
@@ -1178,31 +1508,31 @@ local function BuildSettingsWindow()
             function() return db.qol.autoRepair end,
             function(v) db.qol.autoRepair = v end, 90)
 
-        CreateSection(p, "Questing", -166)
-        CreateCheckbox(p, "Fast Quest Accept / Complete / Skip Gossip", 0, -190,
+        CreateSection(p, "Questing", -224)
+        CreateCheckbox(p, "Fast Quest Accept / Complete / Skip Gossip", 0, -250,
             function() return db.qol.fastQuest end,
             function(v) db.qol.fastQuest = v end)
-        CreateSegmented(p, "Hold to pause", COL2, -186, pauseKeys,
+        CreateSegmented(p, "Hold to pause", COL2, -250, pauseKeys,
             function() return db.qol.questModifier end,
             function(v) db.qol.questModifier = v end, 70)
-        CreateCheckbox(p, "Quest Items Sparkle", 0, -218,
+        CreateCheckbox(p, "Quest Items Sparkle", 0, -282,
             function() return db.qol.lootSparkles end,
             function(v) db.qol.lootSparkles = v; ApplyCVars() end)
 
-        CreateSection(p, "Camera & Screen", -242)
-        CreateCheckbox(p, "Max Camera Zoom", 0, -266,
+        CreateSection(p, "Camera & Screen", -336)
+        CreateCheckbox(p, "Max Camera Zoom", 0, -362,
             function() return db.qol.maxCameraZoom end,
             function(v) db.qol.maxCameraZoom = v; ApplyCVars() end)
-        CreateSlider(p, "Camera zoom factor", COL2, -262, 1.0, 2.6, 0.1,
+        CreateSlider(p, "Camera zoom factor", COL2, -362, 1.0, 2.6, 0.1,
             function() return db.qol.cameraZoomFactor end,
             function(v) db.qol.cameraZoomFactor = v; ApplyCVars() end)
-        CreateCheckbox(p, "Disable Screen Effects", 0, -304,
+        CreateCheckbox(p, "Disable Screen Effects", 0, -394,
             function() return db.qol.disableScreenEffects end,
             function(v) db.qol.disableScreenEffects = v; ApplyCVars() end)
-        CreateCheckbox(p, "Disable Drunken Haze", 0, -332,
+        CreateCheckbox(p, "Disable Drunken Haze", 0, -426,
             function() return db.qol.disableDrunkHaze end,
             function(v) db.qol.disableDrunkHaze = v; ApplyCVars() end)
-        CreateCheckbox(p, "Keep Audio Synced to OS Default Output Device", 0, -360,
+        CreateCheckbox(p, "Keep Audio Synced to OS Default Output Device", 0, -458,
             function() return db.qol.keepAudioSynced end,
             function(v) db.qol.keepAudioSynced = v end)
     end
@@ -1213,26 +1543,26 @@ local function BuildSettingsWindow()
         local function Refresh() if ns.modules.WorldMap then ns.modules.WorldMap:Refresh() end end
 
         CreateSection(p, "General", 0)
-        CreateCheckbox(p, "Enable World Map Module", 0, -24,
+        CreateCheckbox(p, "Enable World Map Module", 0, -26,
             function() return db.worldMap.enabled end,
             function(v) db.worldMap.enabled = v; Refresh() end)
 
-        CreateSection(p, "Map", -58)
-        CreateCheckbox(p, "Reveal Unexplored Areas & Map Art", 0, -82,
+        CreateSection(p, "Map", -76)
+        CreateCheckbox(p, "Reveal Unexplored Areas & Map Art", 0, -102,
             function() return db.worldMap.revealMap end,
             function(v) db.worldMap.revealMap = v; Refresh() end)
-        CreateCheckbox(p, "Tint Unexplored Areas", 0, -110,
+        CreateCheckbox(p, "Tint Unexplored Areas", 0, -134,
             function() return db.worldMap.tintUnexplored end,
             function(v) db.worldMap.tintUnexplored = v; Refresh() end)
 
-        CreateSection(p, "Points of Interest", -144)
-        CreateCheckbox(p, "Show Faction Flight Masters", 0, -168,
+        CreateSection(p, "Points of Interest", -184)
+        CreateCheckbox(p, "Show Faction Flight Masters", 0, -210,
             function() return db.worldMap.showFlightMasters end,
             function(v) db.worldMap.showFlightMasters = v; Refresh() end)
-        CreateCheckbox(p, "Show Boats, Zeppelins & Trams", 0, -196,
+        CreateCheckbox(p, "Show Boats, Zeppelins & Trams", 0, -242,
             function() return db.worldMap.showTransport end,
             function(v) db.worldMap.showTransport = v; Refresh() end)
-        CreateCheckbox(p, "Show Dungeons & Raids (Classic + Forever)", 0, -224,
+        CreateCheckbox(p, "Show Dungeons & Raids (Classic + Forever)", 0, -274,
             function() return db.worldMap.showDungeons end,
             function(v) db.worldMap.showDungeons = v; Refresh() end)
     end
@@ -1243,15 +1573,15 @@ local function BuildSettingsWindow()
         local function Refresh() if ns.modules.TrackerBar then ns.modules.TrackerBar:Refresh() end end
 
         CreateSection(p, "General", 0)
-        CreateCheckbox(p, "Enable Multi-Mode Tracker Bar", 0, -24,
+        CreateCheckbox(p, "Enable Multi-Mode Tracker Bar", 0, -26,
             function() return db.tracker.enabled end,
             function(v) db.tracker.enabled = v; Refresh() end)
-        CreateCheckbox(p, "Lock Bar Position", COL2, -24,
+        CreateCheckbox(p, "Lock Bar Position", COL2, -26,
             function() return db.tracker.locked end,
             function(v) db.tracker.locked = v; Refresh() end)
 
-        CreateSection(p, "Mode", -56)
-        CreateSegmented(p, "Show", 0, -78,
+        CreateSection(p, "Mode", -76)
+        CreateSegmented(p, "Show", 0, -102,
             {
                 { label = "XP", value = "XP" },
                 { label = "Reputation", value = "REP" },
@@ -1261,8 +1591,8 @@ local function BuildSettingsWindow()
             function() return db.tracker.mode end,
             function(v) db.tracker.mode = v; Refresh() end, 96)
 
-        CreateSection(p, "Look", -136)
-        CreateSegmented(p, "Bar texture", 0, -158,
+        CreateSection(p, "Look", -190)
+        CreateSegmented(p, "Bar texture", 0, -216,
             {
                 { label = "Flat", value = "Flat" },
                 { label = "Blizzard", value = "Blizzard" },
@@ -1270,7 +1600,7 @@ local function BuildSettingsWindow()
             },
             function() return db.tracker.texture end,
             function(v) db.tracker.texture = v; Refresh() end, 80)
-        CreateSegmented(p, "Font outline", COL2, -158,
+        CreateSegmented(p, "Font outline", COL2, -216,
             {
                 { label = "Outline", value = "OUTLINE" },
                 { label = "Thick", value = "THICKOUTLINE" },
@@ -1278,21 +1608,21 @@ local function BuildSettingsWindow()
             },
             function() return db.tracker.fontOutline end,
             function(v) db.tracker.fontOutline = v; Refresh() end, 80)
-        CreateSlider(p, "Bar width", 0, -214, 260, 900, 10,
+        CreateSlider(p, "Bar width", 0, -296, 260, 900, 10,
             function() return db.tracker.width end,
             function(v) db.tracker.width = v; Refresh() end)
-        CreateSlider(p, "Bar height", COL2, -214, 12, 40, 1,
+        CreateSlider(p, "Bar height", COL2, -296, 12, 40, 1,
             function() return db.tracker.height end,
             function(v) db.tracker.height = v; Refresh() end)
-        CreateSlider(p, "Font size", 0, -258, 8, 32, 1,
+        CreateSlider(p, "Font size", 0, -360, 8, 32, 1,
             function() return db.tracker.fontSize end,
             function(v) db.tracker.fontSize = v; Refresh() end)
 
-        CreateSection(p, "Behavior", -308)
-        CreateCheckbox(p, "Hide Blizzard Default XP Bar", 0, -332,
+        CreateSection(p, "Behavior", -436)
+        CreateCheckbox(p, "Hide Blizzard Default XP Bar", 0, -462,
             function() return db.tracker.hideBlizzardXP end,
             function(v) db.tracker.hideBlizzardXP = v; Refresh() end)
-        CreateButton(p, "Reset Session Timer", COL2, -330, 170, 26, function()
+        CreateButton(p, "Reset Session Timer", COL2, -455, 200, 36, function()
             if ns.modules.TrackerBar then ns.modules.TrackerBar:ResetSession() end
         end)
     end
@@ -1311,27 +1641,21 @@ local function BuildSettingsWindow()
         end
 
         CreateSection(p, "Bars", 0)
-        CreateCheckbox(p, "Darkened Bars", 0, -24,
+        CreateCheckbox(p, "Darkened Bars", 0, -26,
             function() return db.darkUI.enabled end,
             function(v) db.darkUI.enabled = v; ApplyAll() end)
 
         -- Bar color: a preview swatch, one button that opens the color wheel,
         -- and a box where a hex code can be typed or pasted.
-        local swatchBorder = p:CreateTexture(nil, "BACKGROUND")
-        swatchBorder:SetSize(24, 24)
-        swatchBorder:SetPoint("TOPLEFT", 0, -52)
-        Fill(swatchBorder, C.border)
+        local BAR_COLOR_Y = -60
+        local swatch = CreateSwatch(p, 0, BAR_COLOR_Y, COLOR_ROW_H)
 
-        local swatch = p:CreateTexture(nil, "ARTWORK")
-        swatch:SetSize(22, 22)
-        swatch:SetPoint("CENTER", swatchBorder, "CENTER")
-
-        local hexBox = CreateInput(p, 154, -52, 90)
+        local hexBox = CreateInput(p, 172, BAR_COLOR_Y, 100, nil, COLOR_ROW_H)
         hexBox:SetMaxLetters(7)
 
         local function RefreshBarColor()
             local c = db.darkUI.color
-            swatch:SetColorTexture(c.r, c.g, c.b, 1)
+            swatch:SetColor({ c.r, c.g, c.b })
             hexBox:SetText(HexOf(c))
         end
 
@@ -1407,7 +1731,7 @@ local function BuildSettingsWindow()
             presetFrame:SetPoint("TOPLEFT", ColorPickerFrame, "TOPRIGHT", 6, 0)
             presetFrame:SetFrameLevel(ColorPickerFrame:GetFrameLevel() + 10)
             presetFrame:EnableMouse(true)
-            AddBox(presetFrame, C.bg, C.border)
+            AddBox(presetFrame, C.bg, C.outline, 12, 2)
             Text(presetFrame, "JFS_FontSection", 12, -10, "CLASS COLORS")
 
             local y = -30
@@ -1417,9 +1741,7 @@ local function BuildSettingsWindow()
                     local btn = CreateFrame("Button", nil, presetFrame)
                     btn:SetPoint("TOPLEFT", 6, y)
                     btn:SetSize(138, 22)
-                    local hover = btn:CreateTexture(nil, "BACKGROUND")
-                    hover:SetAllPoints()
-                    Fill(hover, C.hover)
+                    local hover = RoundRect(btn, { radius = 6, color = C.track })
                     hover:Hide()
 
                     local sw = btn:CreateTexture(nil, "ARTWORK")
@@ -1427,7 +1749,7 @@ local function BuildSettingsWindow()
                     sw:SetPoint("LEFT", 6, 0)
                     sw:SetColorTexture(cc.r, cc.g, cc.b, 1)
 
-                    local label = btn:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
+                    local label = btn:CreateFontString(nil, "OVERLAY", "JFS_FontBodySmall")
                     label:SetPoint("LEFT", sw, "RIGHT", 8, 0)
                     label:SetText((LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[file]) or file)
 
@@ -1443,10 +1765,10 @@ local function BuildSettingsWindow()
             -- at the same width. It is a child of the panel (and so of the wheel), so
             -- clicking it does not cancel the wheel.
             local okay = ColorPickerFrame.Footer and ColorPickerFrame.Footer.OkayButton
-            local blackout = CreateButton(presetFrame, "Blackout", 0, 0, 100, 26, function()
+            -- Made at its final height: the candy pill's round ends are sized from it.
+            local blackout = CreateButton(presetFrame, "Blackout", 0, 0, 100, 22, function()
                 ApplyPresetColor(0, 0, 0)
             end)
-            blackout:SetHeight(18)
             blackout:ClearAllPoints()
             if okay then
                 blackout:SetPoint("BOTTOMLEFT", okay, "TOPLEFT", 0, 2)
@@ -1489,7 +1811,7 @@ local function BuildSettingsWindow()
             presetFrame:Show()
         end
 
-        CreateButton(p, "Bar Color", 34, -52, 110, 24, function()
+        CreateButton(p, "Bar Color", 42, BAR_COLOR_Y, 120, COLOR_ROW_H, function()
             local c = db.darkUI.color
             pickerOriginal = { r = c.r, g = c.g, b = c.b }
             OpenBarColorPicker(c.r, c.g, c.b)
@@ -1497,18 +1819,18 @@ local function BuildSettingsWindow()
 
         p:HookScript("OnShow", RefreshBarColor)
 
-        CreateSection(p, "Unit Frames", -112)
-        CreateCheckbox(p, "Flat Status Bar Textures (Unit Frames & Castbars)", 0, -136,
+        CreateSection(p, "Unit Frames", -122)
+        CreateCheckbox(p, "Flat Status Bar Textures (Unit Frames & Castbars)", 0, -148,
             function() return db.darkUI.flatBars end,
             function(v) db.darkUI.flatBars = v; ApplyAll() end)
-        CreateCheckbox(p, "Class Color Frames", COL2, -164,
+        CreateCheckbox(p, "Class Color Frames", 0, -212,
             function() return db.darkUI.classColorFrames end,
             function(v) db.darkUI.classColorFrames = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyClassColorFrame() end end)
-        CreateCheckbox(p, "Class-Colored / Class Icon Player Portraits", 0, -164,
+        CreateCheckbox(p, "Class-Colored / Class Icon Player Portraits", 0, -180,
             function() return db.darkUI.classPortraits end,
             function(v) db.darkUI.classPortraits = v; ApplyAll() end)
 
-        CreateSegmented(p, "Dragon on Player Frame", 0, -192,
+        CreateSegmented(p, "Dragon on Player Frame", 0, -246,
             {
                 { label = "None", value = "none" },
                 { label = "Gold (Elite)", value = "gold" },
@@ -1517,14 +1839,14 @@ local function BuildSettingsWindow()
             function() return db.darkUI.eliteDragon end,
             function(v) db.darkUI.eliteDragon = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyEliteDragon() end end, 110)
 
-        CreateSection(p, "Action Bars", -250)
-        CreateCheckbox(p, "Hide Action Bar Keybind / Hotkey Text", 0, -274,
+        CreateSection(p, "Action Bars", -334)
+        CreateCheckbox(p, "Hide Action Bar Keybind / Hotkey Text", 0, -360,
             function() return db.darkUI.hideHotkeys end,
             function(v) db.darkUI.hideHotkeys = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyActionBarText() end end)
-        CreateCheckbox(p, "Hide Action Bar Macro Name Text", 0, -302,
+        CreateCheckbox(p, "Hide Action Bar Macro Name Text", 0, -392,
             function() return db.darkUI.hideMacroText end,
             function(v) db.darkUI.hideMacroText = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyActionBarText() end end)
-        CreateCheckbox(p, "Hide Action Bar Gryphons & Empty Slot Art", 0, -330,
+        CreateCheckbox(p, "Hide Action Bar Gryphons & Empty Slot Art", 0, -424,
             function() return db.darkUI.hideGryphons end,
             function(v) db.darkUI.hideGryphons = v; if ns.modules.DarkUI then ns.modules.DarkUI:ApplyGryphons() end end)
     end
@@ -1540,22 +1862,23 @@ local function BuildSettingsWindow()
             return info and info.iconID or QUESTION_ICON
         end
 
-        CreateCheckbox(p, "Enable Per-Class Missing Buff Reminders", 0, -4,
+        CreateCheckbox(p, "Enable Per-Class Missing Buff Reminders", 0, 0,
             function() return db.buffReminders.enabled end,
             function(v) db.buffReminders.enabled = v; if Module() then Module():UpdateState() end end)
 
         local className, classFile = UnitClass("player")
         local catalog = (ns.buffCatalog and ns.buffCatalog[classFile]) or {}
 
-        CreateSection(p, (className or "Class") .. " buffs", -38)
-        local hint = Text(p, "JFS_FontSmall", 0, -58)
+        CreateSection(p, (className or "Class") .. " buffs", -44)
+        local hint = Text(p, "JFS_FontSmall", 0, -68)
         if #catalog == 0 then
             hint:SetText("No built-in buff list for this class. Add buffs by name below.")
         end
 
         -- One row per buff: checkbox, spell icon, name. Three columns.
-        local COLUMNS, COLUMN_WIDTH, ROW_HEIGHT, GRID_TOP = 3, 208, 26, -84
-        local ICON_SIZE = 18
+        local COLUMNS, ROW_HEIGHT, GRID_TOP = 3, 32, -70
+        local COLUMN_WIDTH = math.floor(PAGE_W / COLUMNS)
+        local ICON_SIZE = 20
         local checks = {}
         local RefreshAll   -- defined below; redraws every checkbox
         for i, entry in ipairs(catalog) do
@@ -1574,25 +1897,26 @@ local function BuildSettingsWindow()
 
             local icon = cb:CreateTexture(nil, "ARTWORK")
             icon:SetSize(ICON_SIZE, ICON_SIZE)
-            icon:SetPoint("LEFT", cb, "RIGHT", 7, 0)
+            icon:SetPoint("LEFT", cb, "RIGHT", 8, 0)
             icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)   -- trims the built-in icon border
 
             local iconEdge = cb:CreateTexture(nil, "BORDER")
             iconEdge:SetPoint("TOPLEFT", icon, "TOPLEFT", -1, 1)
             iconEdge:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, -1)
-            iconEdge:SetColorTexture(0, 0, 0, 1)
+            Fill(iconEdge, C.outline)
 
+            cb.Text:SetFontObject("JFS_FontBodySmall")
             cb.Text:ClearAllPoints()
-            cb.Text:SetPoint("LEFT", icon, "RIGHT", 7, 0)
-            cb.Text:SetWidth(COLUMN_WIDTH - 18 - ICON_SIZE - 7 - 7 - 10)
+            cb.Text:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+            cb.Text:SetWidth(COLUMN_WIDTH - CHECK_SIZE - ICON_SIZE - 8 - 8 - 10)
             cb.Text:SetWordWrap(false)
-            cb:SetHitRectInsets(0, -(COLUMN_WIDTH - 18 - 10), 0, 0)
+            cb:SetHitRectInsets(0, -(COLUMN_WIDTH - CHECK_SIZE - 10), 0, 0)
 
             checks[#checks + 1] = { cb = cb, icon = icon, name = entry.name }
         end
 
-        CreateSection(p, "Custom buffs", -324)
-        local customText = Text(p, "JFS_FontBody", 0, -346)
+        CreateSection(p, "Custom buffs", -262)
+        local customText = Text(p, "JFS_FontBody", 0, -288)
         customText:SetWidth(PAGE_W)
         customText:SetJustifyV("TOP")
 
@@ -1608,7 +1932,7 @@ local function BuildSettingsWindow()
             end
             local custom = mod and mod:GetCustom(classFile) or {}
             if #custom == 0 then
-                customText:SetText("|cff5c5c66None yet. Type an exact spell name below.|r")
+                customText:SetText("|cff7a4e43None yet. Type an exact spell name below.|r")
             else
                 local parts = {}
                 for _, name in ipairs(custom) do
@@ -1619,7 +1943,7 @@ local function BuildSettingsWindow()
         end
         p:HookScript("OnShow", RefreshAll)
 
-        local editBox = CreateInput(p, 0, -376, 240, "Exact spell name")
+        local editBox = CreateInput(p, 0, -322, 260, "Exact spell name", 32)
 
         local function AddFromBox()
             local name = strtrim(editBox:GetText() or "")
@@ -1635,8 +1959,8 @@ local function BuildSettingsWindow()
             self:ClearFocus()
         end)
 
-        CreateButton(p, "Add Buff", 250, -376, 90, 24, AddFromBox)
-        CreateButton(p, "Remove Last Custom", 350, -376, 150, 24, function()
+        CreateButton(p, "Add Buff", 272, -322, 120, 32, AddFromBox)
+        CreateButton(p, "Remove Last Custom", 404, -322, 200, 32, function()
             if Module() then
                 Module():RemoveLastCustom(classFile)
                 RefreshAll()
@@ -1701,10 +2025,10 @@ local function BuildSettingsWindow()
         for _, t in ipairs(Module().TYPES) do
             typeOptions[#typeOptions + 1] = { value = t.key, label = t.label }
         end
-        CreateDropdown(p, "Type", 0, -24, 300, typeOptions,
+        CreateDropdown(p, "Type", 0, -26, COL_W, typeOptions,
             function() return db.macroMaker.macroType end,
             function(v) db.macroMaker.macroType = v; RefreshType() end)
-        CreateSegmented(p, "Save as", COL2, -24,
+        CreateSegmented(p, "Save as", COL2, -26,
             {
                 { label = "Character", value = true },
                 { label = "Account", value = false },
@@ -1712,10 +2036,10 @@ local function BuildSettingsWindow()
             function() return db.macroMaker.perCharacter end,
             function(v) db.macroMaker.perCharacter = v end, 100)
 
-        CreateSection(p, "Spell", -88)
-        pickA = CreateSpellPicker(p, 0, -112, 300, ListA, Update)
-        pickB = CreateSpellPicker(p, COL2, -112, 300, ListB, Update)
-        CreateCheckbox(p, "Put on cursor", 0, -158,
+        CreateSection(p, "Spell", -114)
+        pickA = CreateSpellPicker(p, 0, -140, COL_W, ListA, Update)
+        pickB = CreateSpellPicker(p, COL2, -140, COL_W, ListB, Update)
+        CreateCheckbox(p, "Put on cursor", 0, -186,
             function() return db.macroMaker.putOnCursor end,
             function(v) db.macroMaker.putOnCursor = v end)
 
@@ -1725,23 +2049,23 @@ local function BuildSettingsWindow()
             if rankless then a, b = Bare(a), Bare(b) end
             local ok, msg = Module():CreateTypedMacro(t.key, a, b)
             status:SetText(msg or "")
-            SetColor(status, ok and C.accent or C.muted)
+            SetColor(status, ok and C.text or C.muted)
         end
 
-        generate = CreateButton(p, "Generate Macro", 0, -196, 180, 38, function() Run(false) end, true)
-        highest = CreateButton(p, "Highest Rank", 190, -196, 150, 38, function() Run(true) end, true)
-        CreateButton(p, "Cooldown Combo Macro Creator", 350, -196, 274, 38, function()
+        generate = CreateButton(p, "Generate Macro", 0, -226, 190, 40, function() Run(false) end, true)
+        highest = CreateButton(p, "Highest Rank", 202, -226, 160, 40, function() Run(true) end, true)
+        CreateButton(p, "Cooldown Combo Macro Creator", 374, -226, PAGE_W - 374, 40, function()
             if not OpenComboWindow(db) then
                 status:SetText("Can't open this in combat.")
                 SetColor(status, C.muted)
             end
         end, true)
 
-        status = Text(p, "JFS_FontBody", 0, -246)
+        status = Text(p, "JFS_FontBody", 0, -282)
         status:SetWidth(PAGE_W)
 
-        CreateSection(p, "Preview", -280)
-        preview = Text(p, "JFS_FontBody", 0, -304)
+        CreateSection(p, "Preview", -318)
+        preview = Text(p, "JFS_FontBodySmall", 0, -344)
         preview:SetWidth(PAGE_W)
         preview:SetJustifyV("TOP")
         SetColor(preview, C.muted)
@@ -1768,14 +2092,14 @@ local function BuildSettingsWindow()
         local function ApplyCast() if ns.modules.CastBar then ns.modules.CastBar:Apply() end end
 
         CreateSection(p, "Swing Timer", 0)
-        CreateCheckbox(p, "Better Swing Timer", 0, -24,
+        CreateCheckbox(p, "Better Swing Timer", 0, -26,
             function() return db.swingTimer.darkStyle end,
             function(v) db.swingTimer.darkStyle = v; Apply() end)
-        CreateColorRow(p, 0, -108, "Fill Color",
+        CreateColorRow(p, COL2, -80, "Fill Color",
             function() return db.swingTimer.color end,
             function(r, g, b) db.swingTimer.color = { r = r, g = g, b = b }; Apply() end)
         -- The swing bars keep the size set in Edit Mode, so there is no Slim style here.
-        CreateDropdown(p, "Style", 0, -52, 244, {
+        CreateDropdown(p, "Style", 0, -60, COL_W, {
                 { value = "dark",    label = "Dark Blizzard" },
                 { value = "classic", label = "Classic" },
                 { value = "rounded", label = "Rounded" },
@@ -1783,23 +2107,23 @@ local function BuildSettingsWindow()
             function() return db.swingTimer.style end,
             function(v) db.swingTimer.style = v; Apply() end)
 
-        CreateSection(p, "Cast Bar", -152)
-        CreateCheckbox(p, "Better Cast Bar", 0, -176,
+        CreateSection(p, "Cast Bar", -140)
+        CreateCheckbox(p, "Better Cast Bar", 0, -166,
             function() return db.castBar.enabled end,
             function(v) db.castBar.enabled = v; ApplyCast() end)
-        CreateCheckbox(p, "Unlock (drag to move)", COL2, -176,
+        CreateCheckbox(p, "Unlock (drag to move)", COL2, -166,
             function() return db.castBar.unlocked end,
             function(v) db.castBar.unlocked = v; ApplyCast() end)
-        CreateButton(p, "Reset Position", COL2, -222, 140, 26, function()
+        CreateButton(p, "Reset Position", COL2, -214, 160, 36, function()
             if ns.modules.CastBar then ns.modules.CastBar:ResetPosition() end
         end)
-        CreateColorRow(p, 0, -264, "Fill Color",
+        CreateColorRow(p, 0, -266, "Fill Color",
             function() return db.castBar.color end,
             function(r, g, b) db.castBar.color = { r = r, g = g, b = b }; ApplyCast() end)
-        CreateCheckbox(p, "Show Latency (red slit)", COL2, -267,
+        CreateCheckbox(p, "Show Latency (red slit)", COL2, -271,
             function() return db.castBar.showLatency end,
             function(v) db.castBar.showLatency = v; ApplyCast() end)
-        CreateDropdown(p, "Style", 0, -204, 244, {
+        CreateDropdown(p, "Style", 0, -200, COL_W, {
                 { value = "classic",  label = "Classic" },
                 { value = "rounded",  label = "Rounded" },
                 { value = "blizzard", label = "Dark Blizzard" },
@@ -1809,17 +2133,17 @@ local function BuildSettingsWindow()
             function(v) db.castBar.style = v; ApplyCast() end)
 
         local function ApplySeal() if ns.modules.SealTwister then ns.modules.SealTwister:Apply() end end
-        CreateSection(p, "Seal Twisting", -312)
-        CreateCheckbox(p, "Echo Tracker", 0, -336,
+        CreateSection(p, "Seal Twisting", -326)
+        CreateCheckbox(p, "Echo Tracker", 0, -352,
             function() return db.sealTwister.enabled end,
             function(v) db.sealTwister.enabled = v; ApplySeal() end)
-        CreateCheckbox(p, "Require Talent", 0, -364,
+        CreateCheckbox(p, "Require Talent", 0, -384,
             function() return db.sealTwister.requireTalent end,
             function(v) db.sealTwister.requireTalent = v; ApplySeal() end)
-        CreateCheckbox(p, "Red Flash", COL2, -336,
+        CreateCheckbox(p, "Red Flash", COL2, -352,
             function() return db.sealTwister.redFlash end,
             function(v) db.sealTwister.redFlash = v; ApplySeal() end)
-        CreateSlider(p, "Glow at stacks", COL2, -364, 1, 3, 1,
+        CreateSlider(p, "Glow at stacks", COL2, -384, 1, 3, 1,
             function() return db.sealTwister.glowThreshold end,
             function(v) db.sealTwister.glowThreshold = v; ApplySeal() end)
     end
@@ -1830,16 +2154,16 @@ local function BuildSettingsWindow()
         local function Apply() if ns.modules.DotCalculator then ns.modules.DotCalculator:Apply() end end
 
         CreateSection(p, "DoT Calculator", 0)
-        CreateCheckbox(p, "Enable DoT Calculator", 0, -24,
+        CreateCheckbox(p, "Enable DoT Calculator", 0, -26,
             function() return db.dotCalculator.enabled end,
             function(v) db.dotCalculator.enabled = v; Apply() end)
-        CreateCheckbox(p, "Kill Skull Icon", COL2, -24,
+        CreateCheckbox(p, "Kill Skull Icon", COL2, -26,
             function() return db.dotCalculator.showSkull end,
             function(v) db.dotCalculator.showSkull = v; Apply() end)
-        CreateSlider(p, "Overlay opacity", 0, -64, 0.1, 1.0, 0.1,
+        CreateSlider(p, "Overlay opacity", 0, -66, 0.1, 1.0, 0.1,
             function() return db.dotCalculator.opacity end,
             function(v) db.dotCalculator.opacity = v; Apply() end)
-        CreateColorRow(p, 0, -120, "Overlay Color",
+        CreateColorRow(p, 0, -134, "Overlay Color",
             function() return db.dotCalculator.color end,
             function(r, g, b) db.dotCalculator.color = { r = r, g = g, b = b }; Apply() end)
     end
@@ -1847,7 +2171,7 @@ local function BuildSettingsWindow()
     -- Page 9: Fishing. One button in the middle that does what /jfs fishing does.
     do
         local p = panels[9]
-        local open = CreateButton(p, "Open Fishing Window", 0, 0, 240, 40, function()
+        local open = CreateButton(p, "Open Fishing Window", 0, 0, 260, 44, function()
             ns:ToggleFishingMenu()
         end, true)
         open:ClearAllPoints()
@@ -1884,7 +2208,7 @@ local function BuildFishingWindow()
     local function Module() return ns.modules.BetterFishing end
     local f = CreateFrame("Frame", "JFSFishingFrame", UIParent)
     fishingFrame = f
-    f:SetSize(280, 160)
+    f:SetSize(300, 188)
     f:SetPoint("CENTER", 0, 120)
     f:SetFrameStrata("DIALOG")
     f:SetToplevel(true)
@@ -1894,28 +2218,17 @@ local function BuildFishingWindow()
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    AddBox(f, C.bg, C.border)
     table.insert(UISpecialFrames, "JFSFishingFrame")   -- Escape closes it
     f:Hide()
+    StyleSmallWindow(f, "Fishing")
 
-    Text(f, "JFS_FontTitle", 20, -18, "Fishing")
-    local close = CreateFrame("Button", nil, f)
-    close:SetSize(26, 26)
-    close:SetPoint("TOPRIGHT", -10, -10)
-    local closeText = close:CreateFontString(nil, "OVERLAY", "JFS_FontClose")
-    closeText:SetPoint("CENTER")
-    closeText:SetText("x")
-    close:SetScript("OnEnter", function() SetColor(closeText, C.red) end)
-    close:SetScript("OnLeave", function() SetColor(closeText, C.muted) end)
-    close:SetScript("OnClick", function() f:Hide() end)
-
-    Text(f, "JFS_FontSmall", 20, -58, "Fishing bind")
+    Text(f, "JFS_FontSmall", 20, -62, "Fishing bind")
 
     -- Key box: click it, then press the key to use.
     local box = CreateFrame("Button", nil, f)
-    box:SetPoint("TOPLEFT", 20, -78)
-    box:SetSize(240, 28)
-    AddBox(box, C.surface, C.border)
+    box:SetPoint("TOPLEFT", 20, -82)
+    box:SetSize(260, 32)
+    AddBox(box, C.boxFill, C.boxEdge, 8, 1)
     local boxText = box:CreateFontString(nil, "OVERLAY", "JFS_FontBody")
     boxText:SetPoint("CENTER")
     local capturing = false
@@ -1925,7 +2238,7 @@ local function BuildFishingWindow()
     local function Refresh()
         if capturing then
             boxText:SetText("Press a key...")
-            SetColor(boxText, C.accent)
+            SetColor(boxText, C.red)
         else
             boxText:SetText(Module():GetKeyText())
             SetColor(boxText, C.text)
@@ -1940,7 +2253,7 @@ local function BuildFishingWindow()
         if not capturing then return end
         capturing = false
         box:EnableKeyboard(false)
-        Fill(box.boxBorder, C.border)
+        Fill(box.boxBorder, C.boxEdge)
         Refresh()
     end
 
@@ -1949,15 +2262,15 @@ local function BuildFishingWindow()
         capturing = true
         box:EnableKeyboard(true)
         box:SetPropagateKeyboardInput(false)   -- the pressed key is recorded, not used by the game
-        Fill(box.boxBorder, C.accent)
+        Fill(box.boxBorder, C.red)
         Refresh()
     end
 
     box:SetScript("OnClick", function()
         if capturing then EndCapture() else BeginCapture() end
     end)
-    box:SetScript("OnEnter", function(self) if not capturing then Fill(self.boxBorder, C.accent) end end)
-    box:SetScript("OnLeave", function(self) if not capturing then Fill(self.boxBorder, C.border) end end)
+    box:SetScript("OnEnter", function(self) if not capturing then Fill(self.boxBorder, C.red) end end)
+    box:SetScript("OnLeave", function(self) if not capturing then Fill(self.boxBorder, C.boxEdge) end end)
     box:SetScript("OnKeyDown", function(_, key)
         if key == "ESCAPE" then
             EndCapture()          -- cancels the capture only; the key press is consumed
@@ -1972,12 +2285,12 @@ local function BuildFishingWindow()
         Module():SetKey(combo)
     end)
 
-    startBtn = CreateButton(f, "Start", 20, -122, 116, 28, function()
+    startBtn = CreateButton(f, "Start", 20, -130, 126, 36, function()
         local m = Module()
         if m:IsActive() then m:Stop() else m:Start() end
         Refresh()
     end, true)
-    clearBtn = CreateButton(f, "Clear", 144, -122, 116, 28, function()
+    clearBtn = CreateButton(f, "Clear", 154, -130, 126, 36, function()
         EndCapture()
         Module():ClearKey()
         Refresh()
