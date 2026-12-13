@@ -151,6 +151,136 @@ local function PlacePin(canvas, info)
     pin:SetPoint("CENTER", canvas, "TOPLEFT", info.x * w, -info.y * h)
 end
 
+----------------------------------------------------------------------
+-- Unexplored area reveal
+-- The client only lists the overlays you have explored, so the full list per
+-- zone comes from ns.mapOverlays (Core/MapOverlayData.lua, generated from the
+-- client's own map tables). Overlays that are not explored are drawn on one
+-- frame of ours on the map canvas, tinted dark when "Tint Unexplored" is on.
+-- Blizzard draws the explored ones; we never touch those.
+----------------------------------------------------------------------
+local REVEAL_TILE = 256
+local REVEAL_TINT = { 0.5, 0.5, 0.58 }
+local revealHost
+local revealTex = {}
+local revealCount = 0
+
+local function ClearReveal()
+    for i = 1, revealCount do
+        revealTex[i]:Hide()
+    end
+    revealCount = 0
+    if revealHost then revealHost:Hide() end
+end
+
+-- The set of overlays the client reports as explored, keyed by position and size.
+local function ExploredSet(mapID)
+    local set = {}
+    local X = C_MapExplorationInfo
+    if not (X and X.GetExploredMapTextures) then return set end
+    local ok, list = pcall(X.GetExploredMapTextures, mapID)
+    if not ok or type(list) ~= "table" then return set end
+    for _, e in ipairs(list) do
+        local ox, oy = ns:SafeValue(e.offsetX), ns:SafeValue(e.offsetY)
+        local w, h = ns:SafeValue(e.textureWidth), ns:SafeValue(e.textureHeight)
+        if ox and oy and w and h then
+            set[ox .. ":" .. oy .. ":" .. w .. ":" .. h] = true
+        end
+    end
+    return set
+end
+
+-- Same level Blizzard uses for its own explored overlays, so ours sit with them
+-- under every pin.
+local function RevealLevel()
+    local level
+    if WorldMapFrame and WorldMapFrame.GetPinFrameLevelsManager then
+        local mgr = WorldMapFrame:GetPinFrameLevelsManager()
+        if mgr and mgr.GetValidFrameLevel and mgr.definitions
+            and mgr.definitions["PIN_FRAME_LEVEL_MAP_EXPLORATION"] then
+            local ok, result = pcall(mgr.GetValidFrameLevel, mgr, "PIN_FRAME_LEVEL_MAP_EXPLORATION", 1)
+            if ok then level = ns:SafeValue(result) end
+        end
+    end
+    return (type(level) == "number" and level > 0) and level or 1900
+end
+
+local function NextPow2(n)
+    local p = 16
+    while p < n do p = p * 2 end
+    return p
+end
+
+function WorldMap:ApplyReveal(canvas, mapID, tint)
+    ClearReveal()
+    local data = ns.mapOverlays
+    if not (data and C_Map and C_Map.GetMapArtID and C_Map.GetMapArtLayers) then return end
+    local artID = ns:SafeValue(C_Map.GetMapArtID(mapID))
+    local overlays = artID and data[artID]
+    if not overlays then return end
+
+    local ok, layers = pcall(C_Map.GetMapArtLayers, mapID)
+    local layer = ok and type(layers) == "table" and layers[1] or nil
+    if not layer or layer.tileWidth ~= REVEAL_TILE or layer.tileHeight ~= REVEAL_TILE then return end
+
+    if not revealHost then
+        revealHost = CreateFrame("Frame", nil, canvas)
+    end
+    revealHost:SetParent(canvas)
+    revealHost:ClearAllPoints()
+    revealHost:SetPoint("TOPLEFT", canvas, "TOPLEFT", 0, 0)
+    revealHost:SetSize(canvas:GetWidth(), canvas:GetHeight())
+    revealHost:SetFrameLevel(RevealLevel())
+
+    local r, g, b = 1, 1, 1
+    if tint then r, g, b = REVEAL_TINT[1], REVEAL_TINT[2], REVEAL_TINT[3] end
+
+    local explored = ExploredSet(mapID)
+    for _, o in ipairs(overlays) do
+        local w, h, ox, oy = o[1], o[2], o[3], o[4]
+        if not explored[ox .. ":" .. oy .. ":" .. w .. ":" .. h] then
+            local cols = math.ceil(w / REVEAL_TILE)
+            local rows = math.ceil(h / REVEAL_TILE)
+            for row = 1, rows do
+                local pixH = REVEAL_TILE
+                local fileH = REVEAL_TILE
+                if row == rows then
+                    pixH = h % REVEAL_TILE
+                    if pixH == 0 then pixH = REVEAL_TILE end
+                    fileH = NextPow2(pixH)
+                end
+                for col = 1, cols do
+                    local pixW = REVEAL_TILE
+                    local fileW = REVEAL_TILE
+                    if col == cols then
+                        pixW = w % REVEAL_TILE
+                        if pixW == 0 then pixW = REVEAL_TILE end
+                        fileW = NextPow2(pixW)
+                    end
+                    local fileID = o[4 + (row - 1) * cols + col]
+                    if fileID then
+                        revealCount = revealCount + 1
+                        local t = revealTex[revealCount]
+                        if not t then
+                            t = revealHost:CreateTexture(nil, "ARTWORK", nil, 0)
+                            revealTex[revealCount] = t
+                        end
+                        t:SetTexture(fileID, nil, nil, "TRILINEAR")
+                        t:SetTexCoord(0, pixW / fileW, 0, pixH / fileH)
+                        t:SetSize(pixW, pixH)
+                        t:ClearAllPoints()
+                        t:SetPoint("TOPLEFT", revealHost, "TOPLEFT",
+                            ox + REVEAL_TILE * (col - 1), -(oy + REVEAL_TILE * (row - 1)))
+                        t:SetVertexColor(r, g, b, 1)
+                        t:Show()
+                    end
+                end
+            end
+        end
+    end
+    revealHost:SetShown(revealCount > 0)
+end
+
 function WorldMap:ApplyExplorationTint()
     local db = ns:GetDB().worldMap
     if not WorldMapFrame or not WorldMapFrame.ScrollContainer or not WorldMapFrame.ScrollContainer.Child then return end
@@ -170,6 +300,7 @@ end
 
 function WorldMap:Refresh()
     ClearPins()
+    ClearReveal()
     if not WorldMapFrame or not WorldMapFrame:IsShown() then return end
 
     local db = ns:GetDB().worldMap
@@ -178,6 +309,10 @@ function WorldMap:Refresh()
     local canvas = WorldMapFrame:GetCanvas()
     local mapID = WorldMapFrame:GetMapID()
     if not canvas or not mapID then return end
+
+    if db.revealMap then
+        self:ApplyReveal(canvas, mapID, db.tintUnexplored)
+    end
 
     local playerFaction = UnitFactionGroup("player")
 
@@ -287,7 +422,7 @@ end
 
 function WorldMap:OnInit()
     -- Registered through pcall in case this client lacks an event name.
-    for _, event in ipairs({ "TAXIMAP_OPENED", "TAXI_NODE_STATUS_CHANGED" }) do
+    for _, event in ipairs({ "TAXIMAP_OPENED", "TAXI_NODE_STATUS_CHANGED", "MAP_EXPLORATION_UPDATED" }) do
         pcall(ns.RegisterEvent, ns, event, function() WorldMap:QueueRefresh() end)
     end
 end

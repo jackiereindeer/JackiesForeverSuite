@@ -186,6 +186,15 @@ Files: `Modules/BetterFishing.lua` (toc, after DotCalculator), `ns.defaults.bett
 - **Checked in this client's files [code]:** `INTERACTTARGET` is used as an override binding by the installed Polestar addon, and `BINDING_NAME_INTERACTTARGET` exists. The `SoftTargetInteract` CVar name appears in Leatrix_Plus (value 3 noted there).
 - **Unverified [untested]:** that `INTERACTTARGET` actually picks the bobber with the CVar at 3 (the user was told the CVar might also need the interact range or arc CVars); that the secure state-driver clear works here; that `UnitChannelInfo("player")` returns the Fishing channel by that name; that the secure cast button fires once on key down or up (`RegisterForClicks("AnyUp", "AnyDown")`, as Blizzard's buttons do); the exact `GetFishingName` result; window look and Esc handling during capture.
 
+### 5f. Map reveal (session 9) [code, user confirmed it looks right]
+Files: `Modules/WorldMap.lua` (`WorldMap:ApplyReveal`), `Core/MapOverlayData.lua` (generated, in the `.toc` before the modules), `tools/gen-map-overlays.js`.
+- Before this, the "Reveal Unexplored Areas & Map Art" checkbox did nothing (the code only tinted Blizzard's base tiles). It now draws the unexplored overlays of the zone map you are viewing. `revealMap` turns it on; `tintUnexplored` makes them dark (`REVEAL_TINT` 0.5, 0.5, 0.58) or full color when off. No new labels.
+- **Why a data file:** `C_MapExplorationInfo.GetExploredMapTextures` lists only explored overlays. The full list per zone is in `ns.mapOverlays[uiMapArtID] = { { w, h, offsetX, offsetY, fileDataID, ... row-major }, ... }`, generated from wago.tools CSVs (WorldMapOverlay, WorldMapOverlayTile, UiMapArtStyleLayer, UiMapArt) for build 1.60.1.70338: 84 map arts, 1,080 overlays, file IDs only. Rebuild after a client update: download those CSVs for the new build into a folder, then `node tools/gen-map-overlays.js <folder> <build>`. All zone arts use 256 px tiles; others are skipped.
+- **How it draws:** one frame of ours on the canvas at Blizzard's `PIN_FRAME_LEVEL_MAP_EXPLORATION` level (fallback 1900), textures tiled like Blizzard's `MapExplorationDataProvider`. An overlay is skipped when the client reports it explored (matched on offset and size). Refresh runs on map change and `MAP_EXPLORATION_UPDATED` (through the same `QueueRefresh`). No `OnUpdate`.
+- **Licensing:** Polestar (installed) has a similar feature but is GPL-3.0 and this repo is MIT, so its code and data file were NOT copied; only used to learn how the tables fit. Do not copy from it.
+- **Not changed:** `ApplyExplorationTint` still darkens the base map tiles when tint is on. If the map looks too dark, try removing that first. Continent maps have no overlay data and are unchanged. Hover-only overlays: not distinguishable in the data, all unexplored overlays are drawn (flag 4 is common and is not hover-only).
+- New files need a full game restart (new `.lua` in the `.toc`).
+
 ### Other design facts still in force
 See section 8 (decisions). Tunables in `DarkUI.lua` [code]: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `BAR_GAP_EXTRA 4`, `BAR_GAP_FRAMES` = MultiBarBottomLeft, MultiBarBottomRight, StanceBar, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`.
 
@@ -226,7 +235,7 @@ Research summary [from CurseForge's own pages, read in session 5; summaries, not
 | `Modules/WorldMap.lua` | Hook on `WorldMapFrame.OnMapChanged` only if that method exists. | A missing method would error on every load. |
 
 ### Noticed, NOT changed (mention to the user if relevant)
-- **World Map "Reveal Unexplored Areas & Map Art" does nothing:** `revealMap` is only read as a condition for tinting (`WorldMap.lua` line ~101). No reveal code exists. The checkbox is misleading. [code]
+- ~~World Map "Reveal" checkbox did nothing~~: fixed in session 9 (section 5f).
 - **QoL forces game settings back:** `QoL:ApplyCVars` sets `ffxGlow` and `ffxDrunk` to 1 every login when those options are off, overriding what the player set elsewhere; `ffxDeath` and `ffxNether` are set to 0 when on but never restored. [code]
 - **Auto-sell skips the reagent bag** (`for bag = 0, NUM_BAG_SLOTS or 4`). [code]
 - **Window Mover Shift+right-click reset** calls Blizzard's `UpdateUIPanelPositions` from addon code, a possible taint source (flagged since session 4). [code]
