@@ -2,7 +2,7 @@
 ## Title: JackiesForeverSuite
 ## Notes: Modular UI suite for WoW: Forever: QoL, world map, tracker bar, Dark UI, buff reminders, macros, swing timer, cast bar, DoT calculator, fishing and a trainer tab.
 ## Author: Jackie
-## Version: 0.3.1
+## Version: 0.3.2
 ## SavedVariables: JackiesForeverSuiteDB
 
 Core\Init.lua
