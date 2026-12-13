@@ -2,7 +2,7 @@
 
 Updated 2026-12-13, end of session 15. Read this fully before touching anything.
 
-Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release and renamed BetterFishing to Fishing Enhancer (5r), and released **v0.3.2**. Everything is committed, pushed to GitHub and released with a zip for CurseForge (section 6).
+Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), fixed four dungeon pins (5f), and released **v0.3.2**. Everything is committed, pushed to GitHub and released with a zip for CurseForge (section 6).
 
 **Test status [user, session 15]: the user confirmed everything in the whole addon works in game, including all of sessions 13 to 15. The only pending test is Seal Twister (5b), once the user's Paladin reaches level 40 (coming soon).**
 
@@ -163,7 +163,7 @@ File: `Modules/WorldMap.lua`, plus `Core/MapOverlayData.lua` and `tools/gen-map-
 - **Instances:** API entrances (`GetDungeonEntrancesForMap`) plus the static `DUNGEON_PINS` table for levels and raids. Forever raids: Barrow Deeps 10p, Hyjal Summit 20p, Onyxia's Lair 40p. Mount Hyjal pins are matched by map name once (`ResolveNamedMaps`) because its map ID is unconfirmed.
 - **Reveal:** the full overlay list per zone comes from the generated `ns.mapOverlays[uiMapArtID]` (build 1.60.1.70338, 84 map arts, 1,080 overlays, from wago.tools CSVs), drawn at `PIN_FRAME_LEVEL_MAP_EXPLORATION` (fallback 1900), tinted when Tint Unexplored is on. After a client update: download the CSVs (WorldMapOverlay, WorldMapOverlayTile, UiMapArtStyleLayer, UiMapArt) and run `node tools/gen-map-overlays.js <folder> <build>`.
 - **Events:** `TAXIMAP_OPENED`, `TAXI_NODE_STATUS_CHANGED`, `MAP_EXPLORATION_UPDATED` (through pcall), folded by `QueueRefresh` (0.1 s), plus map `OnShow` and `OnMapChanged` hooks.
-- **Open:** several static dungeon coordinates disagree with `ForeverDungeonJournal`'s `Data/DungeonEntrances.lua` (Dalaran 0.20,0.84 vs 0.085,0.593; Drowned City 0.35,0.30 vs 0.214,0.279; Alcaz 0.77,0.17 vs 0.753,0.141; Shaper's Terrace 0.62,0.32 vs 0.481,0.061). Not fixed; ask the user.
+- **Dungeon coordinates (session 15):** Dalaran, Drowned City, Alcaz and Shaper's Terrace now use `ForeverDungeonJournal`'s `Data/DungeonEntrances.lua` values; the user confirmed those are correct.
 
 ### 5g. Spells I Can Learn (session 9, restyled in session 13) [code, user confirmed in game]
 Files: `Modules/TrainingTab.lua`, `Core/TrainingData.lua` (generated trainer data from the WhatsTraining addon by Sveng, MIT, credited in `THIRD_PARTY.txt`; **keep that file shipping**). Always on, no setting. Waits for `Blizzard_PlayerSpells`.
@@ -228,7 +228,7 @@ Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `MICR
 
 - **License:** MIT (`LICENSE` at the repo root and in `JackiesForeverSuite/LICENSE` so it ships). Copyright line "JackieReindeer" (a guess; the user can change it). Notes at the end of both: Poppins, Fredoka and Nunito are under the SIL Open Font License; `Media/Logo.tga` is commissioned art, not MIT, all rights reserved. Trainer data credit in `THIRD_PARTY.txt`.
 - **Copied-code scan (session 5):** only generic WoW boilerplate matched other installed addons.
-- **GitHub releases:** v0.1.0, v0.1.1, v0.2.0, v0.3.0, v0.3.1, and **v0.3.2 (session 15, everything in this handoff): https://github.com/jackiereindeer/JackiesForeverSuite/releases/tag/v0.3.2** with `JackiesForeverSuite-v0.3.2.zip` attached. Friends download the zip from that page; https://github.com/jackiereindeer/JackiesForeverSuite/releases/latest always points at the newest release. If code changes after a release, the zip is stale: rebuild it and run `gh release upload v0.3.2 <zip> --clobber`, or make a new version.
+- **GitHub releases:** v0.1.0, v0.1.1, v0.2.0, v0.3.0, v0.3.1, and **v0.3.2 (session 15, everything in this handoff): https://github.com/jackiereindeer/JackiesForeverSuite/releases/tag/v0.3.2** with `JackiesForeverSuite-v0.3.2.zip` attached. The zip was replaced once after release (dungeon pin fix), so the `v0.3.2` tag points one commit before the zip contents; harmless. Friends download the zip from that page; https://github.com/jackiereindeer/JackiesForeverSuite/releases/latest always points at the newest release. If code changes after a release, the zip is stale: rebuild it and run `gh release upload v0.3.2 <zip> --clobber`, or make a new version.
 
 ### CurseForge (the user does it by hand)
 - Uploads go to moderator review (minutes to three workdays). No AI rule. No external download links in the description. The name must not contain the game name; "Forever" might be flagged (rename if rejected).
@@ -333,5 +333,5 @@ Observed:
 
 1. **Seal Twister (the only pending test):** the user's Paladin reaches level 40 soon. With the talent learned and an Echo up, run `/jfsseal`, read the real aura name and fix `ECHO_NAMES` in `Modules/SealTwister.lua` if it differs (5b). Then check the icons, glow and `requireTalent` gating.
 2. **CurseForge:** the user uploads `JackiesForeverSuite-v0.3.2.zip` by hand (changelog text was given in session 15). If it fails, ask for the exact error.
-3. **World Map:** fix the dungeon coordinates that disagree with ForeverDungeonJournal if the user wants; confirm the Mount Hyjal map ID with `/run print(C_Map.GetBestMapForUnit("player"))` in Hyjal.
+3. **World Map:** confirm the Mount Hyjal map ID with `/run print(C_Map.GetBestMapForUnit("player"))` in Hyjal.
 4. Open questions the user has not answered: delete `NOTES.md`; keep or remove the Window Mover Shift+right-click reset; whether "JackieReindeer" is the right license name; whether `/jfs fishing` and Quick Keybind should also wait for combat to end instead of refusing.

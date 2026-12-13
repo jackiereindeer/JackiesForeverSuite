@@ -23,18 +23,18 @@ local DUNGEON_PINS = {
         { x = 0.85, y = 0.32, name = "Scarlet Monastery", level = "28-42", kind = "Dungeon" },
     },
     [1437] = { { x = 0.38, y = 0.48, name = "Excavation Site (Forever)", level = "24-29", kind = "Dungeon" } },
-    [1416] = { { x = 0.20, y = 0.84, name = "City of Dalaran (Forever)", level = "28-33", kind = "Dungeon" } },
+    [1416] = { { x = 0.085, y = 0.593, name = "City of Dalaran (Forever)", level = "28-33", kind = "Dungeon" } },
     [1434] = {
-        { x = 0.35, y = 0.30, name = "The Drowned City (Forever)", level = "35-40", kind = "Dungeon" },
+        { x = 0.214, y = 0.279, name = "The Drowned City (Forever)", level = "35-40", kind = "Dungeon" },
     },
     [1445] = {
-        { x = 0.77, y = 0.17, name = "Alcaz Island Prison (Forever)", level = "48-53", kind = "Dungeon" },
+        { x = 0.753, y = 0.141, name = "Alcaz Island Prison (Forever)", level = "48-53", kind = "Dungeon" },
         { x = 0.52, y = 0.77, name = "Onyxia's Lair", size = "40-player", kind = "Raid" },
     },
     [1447] = {
         { x = 0.386, y = 0.332, name = "Blackmaw Hold (Forever)", level = "55-60", kind = "Dungeon" },
     },
-    [1449] = { { x = 0.62, y = 0.32, name = "Shaper's Terrace (Forever)", level = "58-60", kind = "Dungeon" } },
+    [1449] = { { x = 0.481, y = 0.061, name = "Shaper's Terrace (Forever)", level = "58-60", kind = "Dungeon" } },
     [1436] = { { x = 0.42, y = 0.72, name = "The Deadmines", level = "17-24", kind = "Dungeon" } },
     [1413] = { { x = 0.46, y = 0.36, name = "Wailing Caverns", level = "17-24", kind = "Dungeon" } },
     [1421] = { { x = 0.44, y = 0.67, name = "Shadowfang Keep", level = "22-30", kind = "Dungeon" } },
