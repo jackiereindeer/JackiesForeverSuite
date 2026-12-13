@@ -435,6 +435,55 @@ local function TogglePanel()
     panel:SetShown(not panel:IsShown())
 end
 
+----------------------------------------------------------------------
+-- The spellbook's own spec icons (book.CategoryTabSystem, from the user's
+-- /fstack) stay visible and clickable: the panel starts just below them.
+-- We only read their position and hook their clicks; nothing of theirs is
+-- changed, so the spellbook is not tainted.
+----------------------------------------------------------------------
+local TABS_GAP = 6
+local hookedTabs = {}
+
+-- Distance from the top of the book to just below the spec icons, or 0 if
+-- they are missing, hidden or not along the top.
+local function TabsOffset()
+    local tabs = book and book.CategoryTabSystem
+    if not tabs or not tabs:IsShown() then return 0 end
+    local top, bottom = book:GetTop(), tabs:GetBottom()
+    if not top or not bottom then return 0 end
+    bottom = bottom * tabs:GetEffectiveScale() / book:GetEffectiveScale()
+    local offset = top - bottom
+    if offset <= 0 or offset > (book:GetHeight() or 0) / 2 then return 0 end
+    return offset + TABS_GAP
+end
+
+local function FitPanel()
+    local offset = TabsOffset()
+    panel:ClearAllPoints()
+    panel:SetPoint("TOPLEFT", book, "TOPLEFT", 0, -offset)
+    panel:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT")
+    if titleText then
+        -- Below the icons the round portrait no longer overlaps the title.
+        titleText:ClearAllPoints()
+        titleText:SetPoint("LEFT", panel, "TOPLEFT", offset > 0 and PAD + 6 or TITLE_INSET, -TOP_BAR / 2)
+    end
+end
+
+-- Clicking a spec icon closes our panel, so its page of the book shows.
+local function HookCategoryTabs()
+    local tabs = book and book.CategoryTabSystem
+    if not tabs then return end
+    local list = tabs.tabs
+    if type(list) ~= "table" then list = { tabs:GetChildren() } end
+    for _, tab in ipairs(list) do
+        if not hookedTabs[tab] and tab.HookScript then
+            hookedTabs[tab] = true
+            pcall(tab.HookScript, tab, "OnClick", ClosePanel)
+            pcall(tab.HookScript, tab, "OnMouseUp", ClosePanel)
+        end
+    end
+end
+
 -- The tab is a candy button; while the panel is open it turns into a cream
 -- pill with dark red text, like the selected page in the settings window.
 local function StyleTab(button, active)
@@ -475,6 +524,11 @@ local function BuildFrames()
     local C = S.C
     panel = CreateFrame("Frame", "JFSTrainingPanel", PlayerSpellsFrame)
     panel:SetAllPoints(book)
+    -- Registered first, so the panel has its final size before anything else runs on show.
+    panel:HookScript("OnShow", function()
+        FitPanel()
+        HookCategoryTabs()
+    end)
     panel:SetFrameLevel(book:GetFrameLevel() + 100)
     panel:EnableMouse(true)          -- clicks do not fall through to the native book
     panel:Hide()
@@ -516,6 +570,7 @@ local function BuildFrames()
     titleText = panel:CreateFontString(nil, "OVERLAY", "JFS_FontBrand")
     titleText:SetPoint("LEFT", bar, "LEFT", TITLE_INSET, 0)
     titleText:SetText("Spells I Can Learn")
+    FitPanel()
 
     discountText = panel:CreateFontString(nil, "OVERLAY", "JFS_FontFooter")
     discountText:SetPoint("RIGHT", bar, "RIGHT", -PAD, 0)
@@ -571,7 +626,14 @@ local function Attach()
     end
     book:HookScript("OnShow", function()
         ShowTabs(true)
-        if panel:IsShown() then QueueRefresh() end
+        if panel:IsShown() then
+            FitPanel()
+            QueueRefresh()
+        end
+    end)
+    -- The book can switch between one and two pages; the icons may move.
+    book:HookScript("OnSizeChanged", function()
+        if panel:IsShown() then FitPanel() end
     end)
     book:HookScript("OnHide", function()
         panel:Hide()

@@ -26,6 +26,17 @@ local timeThisLevel = 0
 local sessionXP, sessionRep, sessionHonor, sessionRankPts = 0, 0, 0, 0
 local lastXP, lastRep, lastHonor, lastRankPts
 
+-- Numbers over 999 get one decimal and a suffix: 3150 -> "3.2k", 1250000 -> "1.3m".
+local function ShortNumber(n)
+    n = math.floor((tonumber(n) or 0) + 0.5)
+    local a = math.abs(n)
+    if a < 1000 then return tostring(n) end
+    -- Rounded by hand: printf would turn 3150 into "3.1k" (3.15 isn't exact in binary).
+    local tenths = math.floor(n / 100 + 0.5)            -- thousands, in tenths
+    if math.abs(tenths) < 10000 then return string.format("%.1fk", tenths / 10) end
+    return string.format("%.1fm", math.floor(n / 100000 + 0.5) / 10)
+end
+
 local function FormatDuration(sec)
     if not sec or sec < 0 or sec == math.huge then return "--" end
     sec = math.floor(sec)
@@ -330,9 +341,9 @@ function TrackerBar:Refresh()
 
         f.topLeft:SetText("Time this level: " .. FormatDuration(timeThisLevel))
         f.barLeft:SetText("Level " .. level)
-        f.barCenter:SetText(string.format("%d / %d (%d)", cur, max, rem))
+        f.barCenter:SetText(string.format("%s / %s (%s)", ShortNumber(cur), ShortNumber(max), ShortNumber(rem)))
         f.barRight:SetText(string.format("%.1f%% (%.1f%%)", curPct, projPct))
-        f.bottomLeft:SetText(string.format("Leveling in: %s (%d XP/Hour)", FormatDuration(ttl), math.floor(xpPerHour)))
+        f.bottomLeft:SetText(string.format("Leveling in: %s (%s XP/Hour)", FormatDuration(ttl), ShortNumber(math.floor(xpPerHour))))
         f.bottomRight:SetText(string.format(
             "|cffFF9600Completed: %.1f%%|r - |cff73BFFFRested: %.1f%%|r", compPct, restPct))
 
@@ -364,9 +375,9 @@ function TrackerBar:Refresh()
         local standingLabel = _G["FACTION_STANDING_LABEL" .. (data.reaction or 4)] or "Neutral"
         f.topLeft:SetText(data.name)
         f.barLeft:SetText(standingLabel)
-        f.barCenter:SetText(string.format("%d / %d (%d)", curV, reqV, remV))
+        f.barCenter:SetText(string.format("%s / %s (%s)", ShortNumber(curV), ShortNumber(reqV), ShortNumber(remV)))
         f.barRight:SetText(string.format("%.1f%%", pct))
-        f.bottomLeft:SetText(string.format("Next standing: %s (%d Rep/Hour)", FormatDuration(ttn), math.floor(repPerHour)))
+        f.bottomLeft:SetText(string.format("Next standing: %s (%s Rep/Hour)", FormatDuration(ttn), ShortNumber(math.floor(repPerHour))))
         f.bottomRight:SetText("")
 
     elseif db.mode == "HONOR" then
@@ -385,9 +396,9 @@ function TrackerBar:Refresh()
 
         f.topLeft:SetText("Honor Currency (25,000 Cap)")
         f.barLeft:SetText("Honor")
-        f.barCenter:SetText(string.format("%d / %d (%d)", cur, cap, rem))
+        f.barCenter:SetText(string.format("%s / %s (%s)", ShortNumber(cur), ShortNumber(cap), ShortNumber(rem)))
         f.barRight:SetText(string.format("%.1f%%", pct))
-        f.bottomLeft:SetText(string.format("Session: +%d Honor (%d/Hour)", sessionHonor, math.floor(hph)))
+        f.bottomLeft:SetText(string.format("Session: +%s Honor (%s/Hour)", ShortNumber(sessionHonor), ShortNumber(math.floor(hph))))
         f.bottomRight:SetText("")
 
     elseif db.mode == "RANK" then
@@ -419,9 +430,9 @@ function TrackerBar:Refresh()
 
         f.topLeft:SetText(string.format("PvP Rank %d -> Rank %d", curRank, math.min(14, curRank + 1)))
         f.barLeft:SetText("Rank " .. curRank)
-        f.barCenter:SetText(string.format("%d / %d (%d)", pts, nextThreshold, rem))
+        f.barCenter:SetText(string.format("%s / %s (%s)", ShortNumber(pts), ShortNumber(nextThreshold), ShortNumber(rem)))
         f.barRight:SetText(string.format("%.1f%%", pct))
-        f.bottomLeft:SetText(string.format("Rank Points: +%d (%d/Hour)", sessionRankPts, math.floor(rph)))
+        f.bottomLeft:SetText(string.format("Rank Points: +%s (%s/Hour)", ShortNumber(sessionRankPts), ShortNumber(math.floor(rph))))
         f.bottomRight:SetText("Max Rank 14: 24,750")
     end
 end

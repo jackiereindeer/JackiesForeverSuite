@@ -329,29 +329,23 @@ function WorldMap:Refresh()
             -- positions outside 0 to 1. Only nodes that sit on this map are drawn.
             local onMap = pos and pos.x and pos.y
                 and pos.x >= 0 and pos.x <= 1 and pos.y >= 0 and pos.y <= 1
-            if F and onMap then
-                local mine = (faction == F.Neutral)
-                    or (playerFaction == "Alliance" and faction == F.Alliance)
-                    or (playerFaction == "Horde" and faction == F.Horde)
+            local mine = F and ((faction == F.Neutral)
+                or (playerFaction == "Alliance" and faction == F.Alliance)
+                or (playerFaction == "Horde" and faction == F.Horde))
+            -- Other-faction flight masters are not drawn at all (the user's choice).
+            if onMap and mine then
                 local unknown = ns:SafeValue(node.isUndiscovered) and true or false
                 local factionText = "Neutral"
                 if faction == F.Alliance then factionText = "Alliance"
                 elseif faction == F.Horde then factionText = "Horde" end
-                local status
-                if mine then
-                    status = unknown and "Unknown Flight Path" or "Known Flight Path"
-                else
-                    status = "Other Faction"
-                end
                 PlacePin(canvas, {
                     x = pos.x,
                     y = pos.y,
                     name = ns:SafeValue(node.name) or "Flight Master",
-                    subtext = status .. " | " .. factionText,
+                    subtext = (unknown and "Unknown Flight Path" or "Known Flight Path") .. " | " .. factionText,
                     icon = "Interface\\MINIMAP\\Tracking\\FlightMaster",
                     size = FLIGHT_PIN_SIZE,
-                    dim = mine and unknown,
-                    enemy = not mine,
+                    dim = unknown,
                 })
             end
         end
