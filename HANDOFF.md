@@ -189,6 +189,9 @@ Sidebar button "Quick Keybind" in `Core/UI.lua`, above Reload UI. Does what Bliz
 ### Tracker bar short numbers (session 13) [code, untested]
 `ShortNumber` in `TrackerBar.lua`: numbers over 999 show one decimal with k or m (3150 -> 3.2k, 1250000 -> 1.3m), rounded by hand because printf rounds 3.15 down. Used for every value, remaining amount and per-hour rate in all four modes; level and PvP rank numbers are unchanged.
 
+### Tracker session survives /reload (session 13) [code, untested]
+The user asked that XP/Hour persist through /reload but not logout. `ns.session` (Core/Init.lua: `JackiesForeverSuiteDB._session`, rebuilt only when `PLAYER_ENTERING_WORLD` says initial login and not reload) already kept `sessionStart` (a `GetTime()` value, which keeps counting through a reload). The XP, rep, honor and rank point totals were plain locals reset to 0 by a reload; they now live in `ns.session.tracker` (`Totals()` in `TrackerBar.lua`). "Reset Session Timer" still zeroes both.
+
 ### Flight paths: other faction hidden (session 13) [code, untested]
 The user asked that other-faction flight masters not appear at all (they were drawn with a red tint). `WorldMap.lua` now skips them; a node whose faction can't be read is also skipped. This replaces "other faction = red tint" in 5f.
 

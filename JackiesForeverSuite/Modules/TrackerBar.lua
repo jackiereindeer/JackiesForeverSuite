@@ -23,7 +23,16 @@ local XP_COLORS = {
 
 local barFrame
 local timeThisLevel = 0
-local sessionXP, sessionRep, sessionHonor, sessionRankPts = 0, 0, 0, 0
+-- Session totals live in ns.session (Core/Init.lua), which is saved, kept
+-- through /reload and started fresh on each login, so XP/Hour survives a reload.
+local function Totals()
+    local t = ns.session.tracker
+    if type(t) ~= "table" then
+        t = { xp = 0, rep = 0, honor = 0, rankPts = 0 }
+        ns.session.tracker = t
+    end
+    return t
+end
 local lastXP, lastRep, lastHonor, lastRankPts
 
 -- Numbers over 999 get one decimal and a suffix: 3150 -> "3.2k", 1250000 -> "1.3m".
@@ -154,7 +163,7 @@ end
 
 function TrackerBar:ResetSession()
     ns.session.sessionStart = GetTime()
-    sessionXP, sessionRep, sessionHonor, sessionRankPts = 0, 0, 0, 0
+    Totals().xp, Totals().rep, Totals().honor, Totals().rankPts = 0, 0, 0, 0
     ns:Print("Tracker session timer reset.")
     self:Refresh()
 end
@@ -336,7 +345,7 @@ function TrackerBar:Refresh()
         local projPct = (math.min(max, cur + questXP) / max) * 100
         local compPct = (questXP / max) * 100
         local restPct = (rested / max) * 100
-        local xpPerHour = sessionXP / hours
+        local xpPerHour = Totals().xp / hours
         local ttl = xpPerHour > 0 and (rem / xpPerHour) * 3600 or nil
 
         f.topLeft:SetText("Time this level: " .. FormatDuration(timeThisLevel))
@@ -365,7 +374,7 @@ function TrackerBar:Refresh()
         local reqV = math.max(1, maxV - minV)
         local remV = math.max(0, reqV - curV)
         local pct = (curV / reqV) * 100
-        local repPerHour = sessionRep / hours
+        local repPerHour = Totals().rep / hours
         local ttn = repPerHour > 0 and (remV / repPerHour) * 3600 or nil
 
         f.mainBar:SetStatusBarColor(0.20, 0.75, 0.35, 0.95)
@@ -388,7 +397,7 @@ function TrackerBar:Refresh()
         local cap = 25000
         local rem = math.max(0, cap - cur)
         local pct = (cur / cap) * 100
-        local hph = sessionHonor / hours
+        local hph = Totals().honor / hours
 
         f.mainBar:SetStatusBarColor(0.85, 0.22, 0.22, 0.95)
         f.mainBar:SetMinMaxValues(0, cap)
@@ -398,7 +407,7 @@ function TrackerBar:Refresh()
         f.barLeft:SetText("Honor")
         f.barCenter:SetText(string.format("%s / %s (%s)", ShortNumber(cur), ShortNumber(cap), ShortNumber(rem)))
         f.barRight:SetText(string.format("%.1f%%", pct))
-        f.bottomLeft:SetText(string.format("Session: +%s Honor (%s/Hour)", ShortNumber(sessionHonor), ShortNumber(math.floor(hph))))
+        f.bottomLeft:SetText(string.format("Session: +%s Honor (%s/Hour)", ShortNumber(Totals().honor), ShortNumber(math.floor(hph))))
         f.bottomRight:SetText("")
 
     elseif db.mode == "RANK" then
@@ -422,7 +431,7 @@ function TrackerBar:Refresh()
         local curInRank = math.max(0, pts - prevThreshold)
         local rem = math.max(0, nextThreshold - pts)
         local pct = (curInRank / span) * 100
-        local rph = sessionRankPts / hours
+        local rph = Totals().rankPts / hours
 
         f.mainBar:SetStatusBarColor(0.85, 0.65, 0.15, 0.95)
         f.mainBar:SetMinMaxValues(0, span)
@@ -432,7 +441,7 @@ function TrackerBar:Refresh()
         f.barLeft:SetText("Rank " .. curRank)
         f.barCenter:SetText(string.format("%s / %s (%s)", ShortNumber(pts), ShortNumber(nextThreshold), ShortNumber(rem)))
         f.barRight:SetText(string.format("%.1f%%", pct))
-        f.bottomLeft:SetText(string.format("Rank Points: +%s (%s/Hour)", ShortNumber(sessionRankPts), ShortNumber(math.floor(rph))))
+        f.bottomLeft:SetText(string.format("Rank Points: +%s (%s/Hour)", ShortNumber(Totals().rankPts), ShortNumber(math.floor(rph))))
         f.bottomRight:SetText("Max Rank 14: 24,750")
     end
 end
@@ -508,7 +517,7 @@ ns:RegisterEvent("PLAYER_XP_UPDATE", function()
     questXPDirty = true
     local cur = UnitXP("player") or 0
     if lastXP and cur > lastXP then
-        sessionXP = sessionXP + (cur - lastXP)
+        Totals().xp = Totals().xp + (cur - lastXP)
     end
     lastXP = cur
     TrackerBar:Refresh()
@@ -519,7 +528,7 @@ ns:RegisterEvent("UPDATE_FACTION", function()
     local data = GetSelectedFactionData()
     if data and data.currentStanding then
         if lastRep and data.currentStanding > lastRep then
-            sessionRep = sessionRep + (data.currentStanding - lastRep)
+            Totals().rep = Totals().rep + (data.currentStanding - lastRep)
         end
         lastRep = data.currentStanding
     end
@@ -531,14 +540,14 @@ ns:RegisterEvent("CURRENCY_DISPLAY_UPDATE", function()
     local h = FindCurrencyByName("Honor")
     if h and h.quantity then
         if lastHonor and h.quantity > lastHonor then
-            sessionHonor = sessionHonor + (h.quantity - lastHonor)
+            Totals().honor = Totals().honor + (h.quantity - lastHonor)
         end
         lastHonor = h.quantity
     end
     local rp = FindCurrencyByName("Rank Points")
     if rp and rp.quantity then
         if lastRankPts and rp.quantity > lastRankPts then
-            sessionRankPts = sessionRankPts + (rp.quantity - lastRankPts)
+            Totals().rankPts = Totals().rankPts + (rp.quantity - lastRankPts)
         end
         lastRankPts = rp.quantity
     end
