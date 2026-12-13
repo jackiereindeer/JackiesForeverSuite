@@ -4,7 +4,7 @@ Updated 2026-12-13, end of session 15. Read this fully before touching anything.
 
 Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), released v0.3.2, then darkened the bag windows (5j) and released **v0.3.3**. Everything is committed, pushed to GitHub and released with a zip for CurseForge (section 6).
 
-**Test status [user, session 15]: the user confirmed everything in the whole addon works in game, including all of sessions 13 to 15. The only pending test is Seal Twister (5b), once the user's Paladin reaches level 40 (coming soon).**
+**Test status [user, session 15]: the user confirmed everything in the whole addon works in game, including all of sessions 13 to 15, except the full dungeon entrance pin list (5f, added late in session 15, not yet checked in game). The other pending test is Seal Twister (5b), once the user's Paladin reaches level 40 (coming soon).**
 
 `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini: never commit it. Several chats sometimes work in this folder at once, so run `git status` first and ask before committing anything you did not write.
 
@@ -68,7 +68,7 @@ Other addons live next to ours in the AddOns folder (BugSack, PallyPower, Leatri
 ```powershell
 $src='C:\Users\braej\Documents\JackiesForeverSuiteRepo\JackiesForeverSuite'; $dst='C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\JackiesForeverSuite'; robocopy $src $dst /E /XF CLAUDE.md NOTES.md /NJH /NJS /NP
 ```
-Robocopy exit codes 0 to 3 are success (1 = files copied, 2 = extra files in the target, 3 = both). Robocopy never deletes: a file removed from the repo must also be deleted from the AddOns folder by hand (done for `Media/Round.tga` in session 13). The user then runs `/reload`. **New or removed files in the `.toc`, new fonts and new media are only noticed after a full game restart.**
+Robocopy exit codes 0 to 3 are success (1 = files copied, 2 = extra files in the target, 3 = both). Robocopy never deletes: a file removed from the repo must also be deleted from the AddOns folder by hand (done for `Media/Round.tga` in session 13). The user then runs `/reload`. **Since session 15 the user installs the addon from CurseForge, which unpacks into this same folder.** A deploy overwrites the CurseForge copy (fine for testing), and the CurseForge app may put its own version back on its next update; if a deployed fix does not show in game, check that first. **New or removed files in the `.toc`, new fonts and new media are only noticed after a full game restart.**
 
 ### Git
 Run `git log --oneline -10` for the real list. At the end of session 14 `origin/main` matches local, except this handoff update if it was not committed.
@@ -330,9 +330,10 @@ Observed:
 
 ## 10. Next steps
 
-**No in-game tests are pending except Seal Twister [user, session 14].** Everything else was confirmed working in game. Do not re-check the old session 11 or 13 lists.
+**In-game tests pending [session 15]: Seal Twister and the new dungeon entrance pins.** Everything else was confirmed working in game. Do not re-check the old session 11 or 13 lists.
 
-1. **Seal Twister (the only pending test):** the user's Paladin reaches level 40 soon. With the talent learned and an Echo up, run `/jfsseal`, read the real aura name and fix `ECHO_NAMES` in `Modules/SealTwister.lua` if it differs (5b). Then check the icons, glow and `requireTalent` gating.
+1. **Seal Twister (pending test):** the user's Paladin reaches level 40 soon. With the talent learned and an Echo up, run `/jfsseal`, read the real aura name and fix `ECHO_NAMES` in `Modules/SealTwister.lua` if it differs (5b). Then check the icons, glow and `requireTalent` gating.
 2. **CurseForge:** live since session 15. New versions: build the zip, then the user uploads it by hand. If an upload fails, ask for the exact error.
-3. **World Map:** confirm the Mount Hyjal map ID with `/run print(C_Map.GetBestMapForUnit("player"))` in Hyjal.
-4. Open questions the user has not answered: delete `NOTES.md`; keep or remove the Window Mover Shift+right-click reset; whether "JackieReindeer" is the right license name; whether `/jfs fishing` and Quick Keybind should also wait for combat to end instead of refusing.
+3. **Dungeon entrance pins (5f):** check a few zones in game (The Barrens, Searing Gorge, Dun Morogh, Tirisfal Glades, Stormwind). Look for doubled pins (the game API entrance name differs from ours) and wrong level ranges (ours are classic ranges; Forever may differ). Krol'dok Stronghold has no level until the user gives one.
+4. **World Map:** confirm the Mount Hyjal map ID with `/run print(C_Map.GetBestMapForUnit("player"))` in Hyjal.
+5. Open questions the user has not answered: delete `NOTES.md`; keep or remove the Window Mover Shift+right-click reset; whether "JackieReindeer" is the right license name; whether `/jfs fishing` and Quick Keybind should also wait for combat to end instead of refusing.
