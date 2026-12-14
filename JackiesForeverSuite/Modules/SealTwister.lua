@@ -75,22 +75,21 @@ local function CollectEchoes()
         for i = 1, testCount do icons[i] = tex end
         return icons
     end
-    if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return icons end
+    if not (C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName) then return icons end
 
-    local i = 1
-    while #icons < MAX_ICONS do
-        local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
-        if not aura then break end
-        local name = ns:SafeValue(aura.name)
-        if name and echoSet[name] then
-            local stacks = ns:SafeValue(aura.applications) or 1
-            if stacks < 1 then stacks = 1 end
+    -- Each Echo is looked up by name. Walking the buff list by index is refused
+    -- while auras are secret (in combat) and errored on every aura change.
+    -- Buff Reminders uses this same lookup in combat; pcall guards it anyway.
+    for _, echoName in ipairs(ECHO_NAMES) do
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", echoName, "HELPFUL")
+        if ok and aura then
+            local stacks = ns:SafeValue(aura.applications)
+            if type(stacks) ~= "number" or stacks < 1 then stacks = 1 end
             local tex = ns:SafeValue(aura.icon) or FALLBACK_ICON
             for _ = 1, stacks do
                 if #icons < MAX_ICONS then icons[#icons + 1] = tex end
             end
         end
-        i = i + 1
     end
     return icons
 end
@@ -249,7 +248,11 @@ SlashCmdList["JFSSEAL"] = function(msg)
     ns:Print("Your buffs (watched names are marked *):")
     local i = 1
     while i <= 60 do
-        local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HELPFUL")
+        if not ok then
+            ns:Print("Buffs cannot be read in combat. Try again out of combat.")
+            return
+        end
         if not aura then break end
         local name = ns:SafeValue(aura.name)
         if name then

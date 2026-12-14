@@ -300,12 +300,11 @@ logFrame:SetScript("OnEvent", function()
     QueueAll()
 end)
 
-local function SetLogListening(on)
-    if on then
-        pcall(logFrame.RegisterEvent, logFrame, "COMBAT_LOG_EVENT_UNFILTERED")
-    else
-        logFrame:UnregisterAllEvents()
-    end
+-- This client forbids addons from registering COMBAT_LOG_EVENT_UNFILTERED
+-- (ADDON_ACTION_FORBIDDEN on every try, even inside pcall), so the module no
+-- longer asks for it. Without the log no tick is learned and nothing is drawn.
+local function SetLogListening()
+    logFrame:UnregisterAllEvents()
 end
 
 ----------------------------------------------------------------------
@@ -315,7 +314,7 @@ function DotCalculator:Apply()
     local db = DB()
     if not db then return end
     playerGUID = UnitGUID("player")
-    SetLogListening(db.enabled)
+    SetLogListening()
     if db.enabled then
         QueueAll()
     else
