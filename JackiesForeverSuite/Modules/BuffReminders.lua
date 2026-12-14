@@ -422,11 +422,17 @@ end
 -- Transparency may change during combat (Show and Hide may not). An icon
 -- whose buff is no longer missing (put back on mid-fight, or the player died)
 -- turns invisible at once; UpdateState hides it for real once combat ends.
+-- Reminders that turn invisible during combat (you can't eat in a fight).
+local HIDE_IN_COMBAT = { ["Well Fed"] = true }
+local inCombat = false   -- set by PLAYER_REGEN_DISABLED / ENABLED below
+
 local function ApplyAlpha(missing)
     local stillMissing = {}
     for _, buff in ipairs(missing) do stillMissing[buff.name] = true end
     for _, btn in ipairs(buttons) do
-        btn:SetAlpha((btn.missingSpell and stillMissing[btn.missingSpell]) and 1 or 0)
+        local show = btn.missingSpell and stillMissing[btn.missingSpell]
+            and not (inCombat and HIDE_IN_COMBAT[btn.missingSpell])
+        btn:SetAlpha(show and 1 or 0)
     end
 end
 
@@ -490,10 +496,18 @@ ns:RegisterEvent("UNIT_AURA", function(_, unit)
     end)
 end)
 
-ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
-    if pendingUpdate then
-        BuffReminders:UpdateState()
+-- Combat starts: the Well Fed icon turns invisible at once.
+ns:RegisterEvent("PLAYER_REGEN_DISABLED", function()
+    inCombat = true
+    for _, btn in ipairs(buttons) do
+        if btn.missingSpell and HIDE_IN_COMBAT[btn.missingSpell] then btn:SetAlpha(0) end
     end
+end)
+
+-- Combat ends: always redraw, so an icon hidden for combat comes back.
+ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+    inCombat = false
+    BuffReminders:UpdateState()
 end)
 
 -- Eating or buying the chosen food changes whether the Well Fed icon can eat it.
