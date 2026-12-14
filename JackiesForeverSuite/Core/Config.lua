@@ -67,6 +67,9 @@ ns.defaults = {
         -- Filled in per class from the checkboxes on the Buffs tab. Left empty
         -- here because merging defaults would put removed entries back on reload.
         classBuffs = {},
+        wellFed = false,        -- remind when no "Well Fed" buff (any food), every class
+        wellFedFood = 0,        -- item ID the Well Fed icon eats when clicked (0 = none)
+        wellRested = false,     -- remind when no "Well-Rested" buff (Cozy Sleeping Bag), every class
     },
     swingTimer = {
         darkStyle = true,       -- "Better Swing Timer": off = Blizzard's own look
@@ -78,6 +81,10 @@ ns.defaults = {
         requireTalent = false,  -- false = test mode: any Paladin, no Retribution or talent check
         glowThreshold = 3,      -- glow once this many Echoes are saved (1 to 3)
         redFlash = false,       -- red, faster pulse instead of the gold one
+    },
+    sealReminder = {
+        enabled = true,         -- in combat: chosen seal's icon mid-screen when missing, faint in its last 5 seconds
+        seals = { "Seal of Righteousness" },   -- ordered list; only the first is used until seal twisting orders exist
     },
     dotCalculator = {
         enabled = true,         -- shaded block on target and nameplate health bars

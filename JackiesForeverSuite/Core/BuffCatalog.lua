@@ -15,6 +15,18 @@ local addonName, ns = ...
 -- list to include spells from every era.
 -- The settings tab fits at most 27 entries per class.
 
+-- Paladin seals offered by the Seal Reminder (Swing Timer page). Unlearned
+-- seals are never reminded about.
+ns.paladinSeals = {
+    "Seal of Righteousness",
+    "Seal of the Crusader",
+    "Seal of Command",
+    "Seal of Wisdom",
+    "Seal of Light",
+    "Seal of Justice",
+    "Seal of Martyrdom",
+}
+
 ns.buffCatalog = {
     WARRIOR = {
         { name = "Battle Shout" },

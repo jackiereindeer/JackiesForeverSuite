@@ -38,20 +38,25 @@ local function SpellIsLearned(name)
     return C_Spell.GetSpellInfo(name) ~= nil
 end
 
--- Set of every buff name currently on the player, or nil if auras can't be read.
+-- Set of every buff name currently on the player. Walking the buff list is
+-- refused while auras are secret (in combat); then the set comes back empty
+-- and every buff is checked by name instead (HasBuffNamed). Before this, the
+-- refusal made the whole check fail and hid every reminder in combat.
 local function GetPlayerBuffNames()
-    if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return nil end
     local names = {}
-    local i = 1
-    while true do
-        local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
-        if not aura then break end
-        local name = ns:SafeValue(aura.name)
-        if name then
-            names[name] = true
+    if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then return names end
+    pcall(function()
+        local i = 1
+        while true do
+            local aura = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+            if not aura then break end
+            local name = ns:SafeValue(aura.name)
+            if name then
+                names[name] = true
+            end
+            i = i + 1
         end
-        i = i + 1
-    end
+    end)
     return names
 end
 
@@ -74,7 +79,43 @@ local function IsActive(have, name, entry)
     return false
 end
 
--- Every watched buff that is missing, in list order. Each entry: { name, icon }.
+-- Food and Cozy Sleeping Bag buffs, for every class, each switched on by its
+-- own setting. They are found by buff name, so every food that gives "Well
+-- Fed" counts. Clicking the Well Fed icon eats the food chosen on the Buffs
+-- tab (while you have some); otherwise these icons do nothing when clicked.
+local EXTRA_BUFFS = {
+    { key = "wellFed", name = "Well Fed", icon = "Interface\\Icons\\Spell_Misc_Food" },
+    { key = "wellRested", name = "Well-Rested", spellID = 429959, itemID = 211527 },   -- Cozy Sleeping Bag
+}
+
+local function ExtraIcon(extra)
+    if extra.icon then return extra.icon end
+    local info = extra.spellID and C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(extra.spellID)
+    if info and info.iconID then return info.iconID end
+    local itemIcon = extra.itemID and C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(extra.itemID)
+    return itemIcon or "Interface\\Icons\\INV_Misc_QuestionMark"
+end
+
+local function ItemCount(itemID)
+    local count = (C_Item and C_Item.GetItemCount and C_Item.GetItemCount(itemID)) or 0
+    return ns:SafeValue(count) or 0
+end
+
+local function ItemName(itemID)
+    local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
+    return name or ("Item " .. itemID)
+end
+
+-- The chosen Well Fed food's item ID, if you have any of it; else nil.
+local function ChosenFood(db)
+    local id = db.wellFedFood
+    if type(id) == "number" and id > 0 and ItemCount(id) > 0 then return id end
+    return nil
+end
+
+-- Every watched buff that is missing, in list order. Each entry:
+-- { name, icon, action, value, label }. action is "spell" (value = spell
+-- name), "item" (value = "item:<id>", label = item name) or nil (no click).
 -- (This used to stop at the first missing buff, so only one was ever shown.)
 local function GetMissingBuffs()
     local db = ns:GetDB().buffReminders
@@ -105,11 +146,73 @@ local function GetMissingBuffs()
         if not skip and not IsActive(have, name, entry) then
             local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
             local tex = info and info.iconID or "Interface\\Icons\\INV_Misc_QuestionMark"
-            missing[#missing + 1] = { name = name, icon = tex }
+            missing[#missing + 1] = { name = name, icon = tex, action = "spell", value = name }
             if entry and entry.group then groupShown[entry.group] = true end
         end
     end
+
+    for _, extra in ipairs(EXTRA_BUFFS) do
+        if db[extra.key] and not IsActive(have, extra.name) then
+            local buff = { name = extra.name, icon = ExtraIcon(extra) }
+            local food = extra.key == "wellFed" and ChosenFood(db)
+            if food then
+                -- Shows the food you will eat, and clicking eats it.
+                buff.icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(food)) or buff.icon
+                buff.action, buff.value, buff.label = "item", "item:" .. food, ItemName(food)
+            end
+            missing[#missing + 1] = buff
+        end
+    end
     return missing
+end
+
+-- True if this bag slot's tooltip mentions "well fed" (buff food says it
+-- will make you well fed). Tooltips are only read when the food list opens.
+local function TooltipSaysWellFed(bag, slot)
+    if not (C_TooltipInfo and C_TooltipInfo.GetBagItem) then return false end
+    local ok, data = pcall(C_TooltipInfo.GetBagItem, bag, slot)
+    if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return false end
+    for _, line in ipairs(data.lines) do
+        local text = ns:SafeValue(line.leftText)
+        if type(text) == "string" and string.find(string.lower(text), "well fed", 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
+local CONSUMABLE_CLASS = 0   -- item class ID of consumables (food, drink, potions...)
+
+-- Food in your bags that gives Well Fed, sorted by name. Each: { itemID, name, icon }.
+function BuffReminders:GetWellFedFoods()
+    local foods, seen = {}, {}
+    if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemInfo) then
+        return foods
+    end
+    local getInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+    for bag = 0, NUM_BAG_SLOTS or 4 do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            local id = info and info.itemID
+            if id and not seen[id] then
+                seen[id] = true
+                local classID = getInstant and select(6, getInstant(id))
+                if classID == CONSUMABLE_CLASS and TooltipSaysWellFed(bag, slot) then
+                    foods[#foods + 1] = { itemID = id, name = info.itemName or ItemName(id), icon = info.iconFileID }
+                end
+            end
+        end
+    end
+    table.sort(foods, function(a, b) return a.name < b.name end)
+    return foods
+end
+
+function BuffReminders:GetFoodName(itemID)
+    return ItemName(itemID)
+end
+
+function BuffReminders:GetFoodIcon(itemID)
+    return C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(itemID)
 end
 
 function BuffReminders:IsLearned(name)
@@ -294,7 +397,13 @@ local function BuildReminderButton(i)
     btn:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText("Missing Buff: " .. (self.missingSpell or ""), 1, 0.82, 0)
-        GameTooltip:AddLine("Click to cast on yourself (Shift+Drag to move)", 0.8, 0.8, 0.8)
+        if self.action == "spell" then
+            GameTooltip:AddLine("Click to cast on yourself (Shift+Drag to move)", 0.8, 0.8, 0.8)
+        elseif self.action == "item" then
+            GameTooltip:AddLine("Click to eat " .. (self.actionLabel or "food") .. " (Shift+Drag to move)", 0.8, 0.8, 0.8)
+        else
+            GameTooltip:AddLine("Shift+Drag to move", 0.8, 0.8, 0.8)
+        end
         GameTooltip:Show()
     end)
     btn:SetScript("OnLeave", function()
@@ -345,9 +454,14 @@ function BuffReminders:UpdateState()
     for i, buff in ipairs(missing) do
         local f = BuildReminderButton(i)
         f.missingSpell = buff.name
+        f.action, f.actionLabel = buff.action, buff.label
         f.icon:SetTexture(buff.icon)
         f.outline:SetTexture(buff.icon)
-        f:SetAttribute("spell", buff.name)
+        -- Class buffs cast their spell, Well Fed eats the chosen food, the
+        -- rest have no click action.
+        f:SetAttribute("type", buff.action)
+        f:SetAttribute("spell", buff.action == "spell" and buff.value or nil)
+        f:SetAttribute("item", buff.action == "item" and buff.value or nil)
         f:ClearAllPoints()
         f:SetPoint("CENTER", GetAnchor(), "CENTER", (i - 1) * (size + ICON_GAP) - total / 2 + size / 2, 0)
         f:Show()
@@ -378,6 +492,14 @@ end)
 
 ns:RegisterEvent("PLAYER_REGEN_ENABLED", function()
     if pendingUpdate then
+        BuffReminders:UpdateState()
+    end
+end)
+
+-- Eating or buying the chosen food changes whether the Well Fed icon can eat it.
+ns:RegisterEvent("BAG_UPDATE_DELAYED", function()
+    local db = ns:GetDB().buffReminders
+    if db.wellFed and (db.wellFedFood or 0) > 0 then
         BuffReminders:UpdateState()
     end
 end)

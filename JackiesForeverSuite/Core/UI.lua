@@ -759,6 +759,154 @@ local function CreateDropdown(parent, label, x, y, w, options, getter, setter)
     return drop
 end
 
+-- Square icon picker: a box showing the chosen option's icon; clicking opens
+-- a grid of icons, with each name on hover.
+-- options = { { value = ..., icon = ..., label = "..." }, ... }, or a function
+-- returning such a list (asked again each time the grid opens, for lists
+-- that change, like the food in your bags). An option without an icon shows
+-- its label instead (used for "None"). The grid opens under the box.
+local PICK_BOX = 36         -- the box on the page
+local PICK_INSET = 4        -- space between the box edge and its icon
+local PICK_CELL = 32        -- one icon in the grid
+local PICK_GAP = 6
+local PICK_COLS = 8         -- icons per grid row (8 keeps grids short near the page bottom)
+local function CreateIconPicker(parent, x, y, options, getter, setter)
+    local function GetOptions()
+        if type(options) == "function" then return options() or {} end
+        return options
+    end
+
+    local box = CreateFrame("Button", nil, parent)
+    box:SetPoint("TOPLEFT", x, y)
+    box:SetSize(PICK_BOX, PICK_BOX)
+    AddBox(box, C.boxFill, C.boxEdge, 6, 1)
+    local icon = box:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", PICK_INSET, -PICK_INSET)
+    icon:SetPoint("BOTTOMRIGHT", -PICK_INSET, PICK_INSET)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)   -- trims the built-in icon border
+    local empty = box:CreateFontString(nil, "OVERLAY", "JFS_FontSmall")
+    empty:SetPoint("CENTER")
+
+    local grid = CreateFrame("Frame", nil, parent)
+    grid:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -4)
+    grid:SetFrameLevel(parent:GetFrameLevel() + 20)
+    grid:EnableMouse(true)          -- stops clicks falling through to the page below
+    AddBox(grid, C.boxFill, C.boxEdge, 10, 1)
+    grid:Hide()
+
+    local selectedLabel
+    local function Refresh()
+        local cur = getter()
+        selectedLabel = nil
+        icon:Hide()
+        empty:SetText("")
+        for _, opt in ipairs(GetOptions()) do
+            if opt.value == cur then
+                selectedLabel = opt.label
+                if opt.icon then
+                    icon:SetTexture(opt.icon)
+                    icon:Show()
+                else
+                    empty:SetText(opt.label or "")
+                end
+            end
+        end
+    end
+
+    -- Grid cells are made as needed and reused when the grid is rebuilt.
+    local cells = {}
+    local function GetCell(i)
+        if cells[i] then return cells[i] end
+        local cell = CreateFrame("Button", nil, grid)
+        cell:SetSize(PICK_CELL, PICK_CELL)
+        local col = (i - 1) % PICK_COLS
+        local row = math.floor((i - 1) / PICK_COLS)
+        cell:SetPoint("TOPLEFT", PICK_GAP + col * (PICK_CELL + PICK_GAP), -PICK_GAP - row * (PICK_CELL + PICK_GAP))
+
+        -- Red ring around the chosen icon and the one under the mouse.
+        cell.ring = cell:CreateTexture(nil, "BACKGROUND", nil, -1)
+        cell.ring:SetPoint("TOPLEFT", -2, 2)
+        cell.ring:SetPoint("BOTTOMRIGHT", 2, -2)
+        Fill(cell.ring, C.red)
+        cell.bg = cell:CreateTexture(nil, "BACKGROUND")
+        cell.bg:SetAllPoints()
+        Fill(cell.bg, C.track)
+        cell.icon = cell:CreateTexture(nil, "ARTWORK")
+        cell.icon:SetAllPoints()
+        cell.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        cell.text = cell:CreateFontString(nil, "OVERLAY", "JFS_FontSmall")
+        cell.text:SetPoint("CENTER")
+
+        cell:SetScript("OnEnter", function(self)
+            self.ring:Show()
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(self.label or "", 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        cell:SetScript("OnLeave", function(self)
+            self.ring:SetShown(self.selected)
+            GameTooltip:Hide()
+        end)
+        cell:SetScript("OnClick", function(self)
+            grid:Hide()
+            GameTooltip:Hide()
+            setter(self.value)
+            Refresh()
+        end)
+        cells[i] = cell
+        return cell
+    end
+
+    local function BuildGrid()
+        local opts = GetOptions()
+        local cur = getter()
+        for i, opt in ipairs(opts) do
+            local cell = GetCell(i)
+            cell.value, cell.label = opt.value, opt.label
+            cell.selected = (opt.value == cur)
+            cell.ring:SetShown(cell.selected)
+            if opt.icon then
+                cell.icon:SetTexture(opt.icon)
+                cell.icon:Show()
+                cell.text:SetText("")
+            else
+                cell.icon:Hide()
+                cell.text:SetText(opt.label or "")
+            end
+            cell:Show()
+        end
+        for i = #opts + 1, #cells do cells[i]:Hide() end
+        local cols = math.max(1, math.min(#opts, PICK_COLS))
+        local rows = math.max(1, math.ceil(#opts / PICK_COLS))
+        grid:SetSize(PICK_GAP + cols * (PICK_CELL + PICK_GAP), PICK_GAP + rows * (PICK_CELL + PICK_GAP))
+    end
+
+    box:SetScript("OnEnter", function(self)
+        Fill(self.boxBorder, C.red)
+        if selectedLabel then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(selectedLabel, 1, 1, 1)
+            GameTooltip:Show()
+        end
+    end)
+    box:SetScript("OnLeave", function(self)
+        Fill(self.boxBorder, C.boxEdge)
+        GameTooltip:Hide()
+    end)
+    box:SetScript("OnClick", function()
+        if grid:IsShown() then
+            grid:Hide()
+        else
+            BuildGrid()
+            grid:Show()
+        end
+    end)
+    parent:HookScript("OnShow", Refresh)
+    parent:HookScript("OnHide", function() grid:Hide() end)
+    Refresh()
+    return box
+end
+
 -- A small window (Cooldown Combo, Fishing): cream, rounded, dark outline,
 -- title top left and the round close button top right.
 local function StyleSmallWindow(f, title)
@@ -1985,6 +2133,62 @@ local function BuildSettingsWindow()
                 Module():UpdateState()
             end
         end)
+
+        CreateSection(p, "Food and sleeping bag", -380)
+        CreateCheckbox(p, "Well Fed", 0, -406,
+            function() return db.buffReminders.wellFed end,
+            function(v) db.buffReminders.wellFed = v; if Module() then Module():UpdateState() end end)
+
+        -- Food the Well Fed icon eats when clicked: Well Fed food in your
+        -- bags, read each time the list opens. A chosen food you have run
+        -- out of stays in the list.
+        local function FoodOptions()
+            local opts = { { value = 0, label = "None" } }
+            local mod = Module()
+            local saved = db.buffReminders.wellFedFood or 0
+            local listed = false
+            for _, food in ipairs(mod and mod:GetWellFedFoods() or {}) do
+                opts[#opts + 1] = { value = food.itemID, icon = food.icon, label = food.name }
+                if food.itemID == saved then listed = true end
+            end
+            if saved > 0 and not listed and mod then
+                opts[#opts + 1] = { value = saved, icon = mod:GetFoodIcon(saved) or QUESTION_ICON, label = mod:GetFoodName(saved) }
+            end
+            return opts
+        end
+        CreateIconPicker(p, 110, -400, FoodOptions,
+            function() return db.buffReminders.wellFedFood or 0 end,
+            function(v) db.buffReminders.wellFedFood = v; if Module() then Module():UpdateState() end end)
+        CreateCheckbox(p, "Well-Rested (Sleeping Bag)", COL2, -406,
+            function() return db.buffReminders.wellRested end,
+            function(v) db.buffReminders.wellRested = v; if Module() then Module():UpdateState() end end)
+
+        local function ApplyReminder() if ns.modules.SealReminder then ns.modules.SealReminder:Apply() end end
+        -- Your learned seals, read each time the grid opens. A chosen seal
+        -- you have not learned stays in the list with a question mark.
+        local function SealOptions()
+            local opts = {}
+            local saved = db.sealReminder.seals[1]
+            local listed = false
+            for _, name in ipairs(ns.paladinSeals or {}) do
+                local info = C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)
+                if info then
+                    opts[#opts + 1] = { value = name, icon = info.iconID, label = name }
+                    if name == saved then listed = true end
+                end
+            end
+            if saved and not listed then
+                opts[#opts + 1] = { value = saved, icon = QUESTION_ICON, label = saved }
+            end
+            return opts
+        end
+        CreateSection(p, "Seal Reminder", -460)
+        CreateCheckbox(p, "Seal Reminder", 0, -486,
+            function() return db.sealReminder.enabled end,
+            function(v) db.sealReminder.enabled = v; ApplyReminder() end)
+        CreateIconPicker(p, 160, -479, SealOptions,
+            function() return db.sealReminder.seals[1] end,
+            function(v) db.sealReminder.seals[1] = v; ApplyReminder() end)
     end
 
     -- Page 6: Macros

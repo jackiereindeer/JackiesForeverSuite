@@ -229,10 +229,21 @@ end)
 -- /jfsseal : find the real aura names, and simulate Echoes
 --   /jfsseal          list your current buffs (watched ones are marked)
 --   /jfsseal test 2   pretend 2 Echoes are saved (0 turns it off)
+--   /jfsseal check    what the Seal Reminder can read (try it in combat)
+--   /jfsseal show     show or hide the Seal Reminder icon outside combat
 ----------------------------------------------------------------------
 SLASH_JFSSEAL1 = "/jfsseal"
 SlashCmdList["JFSSEAL"] = function(msg)
     local cmd, arg = (msg or ""):match("^(%S*)%s*(%S*)")
+    local reminder = ns.modules.SealReminder
+    if cmd == "check" and reminder then
+        reminder:PrintCheck()
+        return
+    end
+    if cmd == "show" and reminder then
+        ns:Print(reminder:ToggleTest() and "Seal Reminder icon shown." or "Seal Reminder icon hidden.")
+        return
+    end
     if cmd == "test" then
         local n = tonumber(arg) or 0
         testCount = math.max(0, math.min(MAX_ICONS, math.floor(n)))
