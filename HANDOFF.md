@@ -1,8 +1,10 @@
 # JackiesForeverSuite - Handoff Document
 
-Updated 2026-12-13, end of session 15. Read this fully before touching anything.
+Updated 2026-12-13, end of session 16. Read this fully before touching anything.
 
-Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), released v0.3.2, then darkened the bag windows (5j) and released **v0.3.3**. Everything is committed, pushed to GitHub and released with a zip for CurseForge (section 6).
+**Keep this document current [user, session 16]: whenever a new chat does more bug fixes, update this handoff before the session ends (top summary, test status, the matching section 5 entry, git and release state, next steps).**
+
+Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), released v0.3.2, then darkened the bag windows (5j) and released **v0.3.3** (section 6). Session 16 gave the Krol'dok Stronghold pin its level (40-47, 5f). **Session 16 work is committed locally only: not pushed to GitHub and not released** (the user said "not now" to pushing).
 
 **Test status [user, session 16]: the user confirmed everything in the whole addon works in game, including all of sessions 13 to 15 and the full dungeon entrance pin list (5f). The only pending test is Seal Twister (5b), once the user's Paladin reaches level 40 (coming soon).**
 
@@ -42,6 +44,7 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 | 13 | Candy-cane restyle of all our windows (5l), Spells I Can Learn restyle and spec icons (5g), buff reminders hide when dead or rebuffed in combat (5m), tracker short numbers and reload-proof session (5n), other-faction flight paths hidden (5o), `/jfs` in combat opens after combat (5p), release v0.3.0 |
 | 14 | Cast bar display text and Class Icon Portraits fix (5q), release v0.3.1; user confirmed the whole addon works in game |
 | 15 | Bar gap removed (bars belong to Edit Mode), sun/moon stays visible, fishing combat key fix, BetterFishing renamed Fishing Enhancer (5r), all dungeon entrance pins (5f), release v0.3.2; dark bag windows (5j), release v0.3.3 |
+| 16 | Dungeon pins confirmed in game, Krol'dok Stronghold level 40-47 (5f); local commit only |
 
 Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, FishingEnhancer, TrainingTab, CastBar. The settings window opens with `/jfs` (advertised) or `/reindeer` (hidden easter egg). In combat `/jfs` says it will open when combat ends and then opens; the window can always be closed. `/jfs fishing` opens the fishing window.
 
@@ -71,7 +74,7 @@ $src='C:\Users\braej\Documents\JackiesForeverSuiteRepo\JackiesForeverSuite'; $ds
 Robocopy exit codes 0 to 3 are success (1 = files copied, 2 = extra files in the target, 3 = both). Robocopy never deletes: a file removed from the repo must also be deleted from the AddOns folder by hand (done for `Media/Round.tga` in session 13). The user then runs `/reload`. **Since session 15 the user installs the addon from CurseForge, which unpacks into this same folder.** A deploy overwrites the CurseForge copy (fine for testing), and the CurseForge app may put its own version back on its next update; if a deployed fix does not show in game, check that first. **New or removed files in the `.toc`, new fonts and new media are only noticed after a full game restart.**
 
 ### Git
-Run `git log --oneline -10` for the real list. At the end of session 14 `origin/main` matches local, except this handoff update if it was not committed.
+Run `git log --oneline -10` for the real list. At the end of session 16 local `main` is ahead of `origin/main` (Krol'dok level and handoff commits, not pushed).
 
 **Standing rule: commit and push only when the user says so.** "Commit" or "push locally" means a local commit; "push" or "push to GitHub" means GitHub. Each approval covers that one action.
 
