@@ -1,14 +1,14 @@
 # JackiesForeverSuite - Handoff Document
 
-Updated 2026-12-14, end of session 17. Read this fully before touching anything.
+Updated 2026-12-14, end of session 18. Read this fully before touching anything.
 
 **Keep this document current [user, session 16]: whenever a new chat does more bug fixes, update this handoff before the session ends (top summary, test status, the matching section 5 entry, git and release state, next steps).**
 
-Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), released v0.3.2, then darkened the bag windows (5j) and released **v0.3.3** (section 6). Session 16 gave the Krol'dok Stronghold pin its level (40-47, 5f). Session 17 fixed the two live BugSack errors: Seal Twister reading buffs in combat (5b) and the DoT Calculator asking for the forbidden combat log (5e). **Sessions 16 and 17 are committed locally only: not pushed to GitHub and not released** (the user said "don't push anything online" in session 17).
+Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), released v0.3.2, then darkened the bag windows (5j) and released **v0.3.3** (section 6). Session 16 gave the Krol'dok Stronghold pin its level (40-47, 5f). Session 17 fixed the two live BugSack errors: Seal Twister reading buffs in combat (5b) and the DoT Calculator asking for the forbidden combat log (5e). Session 18 added the Seal Reminder, Well Fed and Well-Rested reminders with a food picker, square icon pickers, and a fix so buff reminders work in combat (5s), and released **v0.4.0**: everything is committed and pushed to GitHub, and the zip was built for CurseForge (section 6).
 
-**Test status [user, session 17]: about 5 hours of play after the session 17 fixes with no BugSack errors. Everything else in the addon was already confirmed in session 16. Still pending: the real Echo aura names for Seal Twister (5b), once the user's Paladin reaches level 40.**
+**Test status [user, end of session 18]: everything in the addon has been tested in game and works, except Seal Twisting (5b), which waits for the user's Paladin to reach level 40.**
 
-**Next chat [user, session 17]: the user will add new features.** No bug work is waiting.
+**Next: the user uploads the v0.4.0 zip to CurseForge by hand. After that: new features, or Seal Twisting once the Paladin is level 40.**
 
 `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini: never commit it. Several chats sometimes work in this folder at once, so run `git status` first and ask before committing anything you did not write.
 
@@ -48,8 +48,9 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 | 15 | Bar gap removed (bars belong to Edit Mode), sun/moon stays visible, fishing combat key fix, BetterFishing renamed Fishing Enhancer (5r), all dungeon entrance pins (5f), release v0.3.2; dark bag windows (5j), release v0.3.3 |
 | 16 | Dungeon pins confirmed in game, Krol'dok Stronghold level 40-47 (5f); local commit only |
 | 17 | BugSack cleanup: Seal Twister reads Echoes by name (5b), DoT Calculator stops asking for the combat log (5e); local commit only |
+| 18 | Seal Reminder, Well Fed and Well-Rested reminders with a food picker, icon pickers, buff reminders combat fix (5s); release v0.4.0 (pushed, zip for CurseForge) |
 
-Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, FishingEnhancer, TrainingTab, CastBar. The settings window opens with `/jfs` (advertised) or `/reindeer` (hidden easter egg). In combat `/jfs` says it will open when combat ends and then opens; the window can always be closed. `/jfs fishing` opens the fishing window.
+Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, SealReminder, DotCalculator, FishingEnhancer, TrainingTab, CastBar. The settings window opens with `/jfs` (advertised) or `/reindeer` (hidden easter egg). In combat `/jfs` says it will open when combat ends and then opens; the window can always be closed. `/jfs fishing` opens the fishing window.
 
 The client is a modern retail-style engine (`NineSlice`, `MainActionBar`, `C_Spell`, `C_UnitAuras`, mask textures assumed) with Classic-era content [old].
 
@@ -63,8 +64,8 @@ The client is a modern retail-style engine (`NineSlice`, `MainActionBar`, `C_Spe
 | Addon source in the repo | `...\JackiesForeverSuiteRepo\JackiesForeverSuite\` |
 | In-game copy (what WoW loads) | `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\JackiesForeverSuite\` |
 | Old duplicate, stale, ignore [old] | `C:\Users\braej\Documents\JackiesForeverSuite` |
-| Release zip v0.3.3 (session 15, for CurseForge) | `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.3.zip` |
-| Older zips | `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.2.zip`, `-v0.3.1.zip`, `-v0.3.0.zip`, `-v0.2.0.zip`, `-v0.1.0.zip` |
+| Release zip v0.4.0 (session 18, for CurseForge) | `C:\Users\braej\Documents\JackiesForeverSuite-v0.4.0.zip` |
+| Older zips | `C:\Users\braej\Documents\JackiesForeverSuite-v0.3.3.zip`, `-v0.3.2.zip`, `-v0.3.1.zip`, `-v0.3.0.zip`, `-v0.2.0.zip`, `-v0.1.0.zip` |
 | Restyle spec (session 13) | `Branding\restyle-spec\MASTER_PROMPT.md`, `Reference_Mockup.html` (original zip: the user's OneDrive Screenshots folder) |
 | Old logo (not used in game) | `Branding\jfs-logo-400.png` |
 
@@ -77,7 +78,7 @@ $src='C:\Users\braej\Documents\JackiesForeverSuiteRepo\JackiesForeverSuite'; $ds
 Robocopy exit codes 0 to 3 are success (1 = files copied, 2 = extra files in the target, 3 = both). Robocopy never deletes: a file removed from the repo must also be deleted from the AddOns folder by hand (done for `Media/Round.tga` in session 13). The user then runs `/reload`. **Since session 15 the user installs the addon from CurseForge, which unpacks into this same folder.** A deploy overwrites the CurseForge copy (fine for testing), and the CurseForge app may put its own version back on its next update; if a deployed fix does not show in game, check that first. **New or removed files in the `.toc`, new fonts and new media are only noticed after a full game restart.**
 
 ### Git
-Run `git log --oneline -10` for the real list. At the end of session 17 local `main` is ahead of `origin/main` by the session 16 commits (Krol'dok level, handoff) and the session 17 commits (`65f2ffe` bug fixes, handoff). None are pushed; the user said not to push online.
+Run `git log --oneline -10` for the real list. At the end of session 18 local `main` and `origin/main` match: sessions 16, 17 and 18 and the v0.4.0 version bump are pushed (the user approved this push in session 18).
 
 **Standing rule: commit and push only when the user says so.** "Commit" or "push locally" means a local commit; "push" or "push to GitHub" means GitHub. Each approval covers that one action.
 
@@ -140,7 +141,7 @@ While Darkened Bars is on, each chat window not already black and opaque gets `F
 ### 5b. Seal Twister (session 6) [code]
 `Modules/SealTwister.lua`. Defaults `ns.defaults.sealTwister`: `enabled = true`, `requireTalent = false` (any Paladin), `glowThreshold = 3`, `redFlash = false`. Settings at the bottom of the Swing Timer page.
 - Up to 3 icons (22 px) in our own frame under `SwingTimerMainHandFrame` (screen center fallback). One icon per stack of an aura named in `ECHO_NAMES`. Glow is an engine alpha animation. Refresh is event driven, coalesced 0.1 s.
-- **Reading (session 17) [user: no errors in 5 hours of play]:** each name in `ECHO_NAMES` is looked up with `C_UnitAuras.GetAuraDataBySpellName` inside `pcall`. The old loop over `GetAuraDataByIndex` errored on every aura change in combat ("Auras cannot be accessed when secret while tainted", 429 times). If `applications` is secret in combat a stack counts as 1, so 3 stacks of one aura could show 1 icon [untested]. `/jfsseal` still lists by index, in `pcall`, and prints that buffs can't be read in combat.
+- **Reading (session 17) [user: no errors in 5 hours of play]:** each name in `ECHO_NAMES` is looked up with `C_UnitAuras.GetAuraDataBySpellName` inside `pcall`. The old loop over `GetAuraDataByIndex` errored on every aura change in combat ("Auras cannot be accessed when secret while tainted", 429 times). If `applications` is secret in combat a stack counts as 1, so 3 stacks of one aura could show 1 icon [untested]. `/jfsseal` still lists by index, in `pcall`, and prints that buffs can't be read in combat. **Session 18 finding:** in combat the name lookup returns nil even when the buff is up (section 7), so the Echo icons probably never show in combat. Once the real Echo names are known, follow them from casts like the Seal Reminder does (5s) [untested].
 - Gating: Paladin; with `requireTalent`, also spec index 3 (Retribution) and a learned spell from `ECHO_NAMES`.
 - `/jfsseal` lists your buffs (watched marked `*`); `/jfsseal test N` shows N fake Echoes.
 - **`ECHO_NAMES = { "Unsealed Wrath", "Twist of Light" }` is an unconfirmed guess** from a Gemini spec. The talent is level 40 [old]. Check with `/jfsseal` once the talent is learned.
@@ -229,6 +230,17 @@ User request: other-faction flight masters (previously red-tinted) are skipped i
 - **Rename:** see 5h.
 - Gotcha: Git Bash `sed -i` turns CRLF files into LF (whole-file diffs). Use a Node script that keeps the file's line endings, and check `git ls-files --eol` before committing.
 
+### 5s. Session 18 features, v0.4.0 [code, user confirmed in game]
+- **Buff Reminders in combat fix:** `GetPlayerBuffNames` walked the buff list with `GetAuraDataByIndex`, which is refused in combat; inside `pcall(GetMissingBuffs)` that silently emptied the list, so every reminder icon went invisible in combat. The walk is now in its own `pcall` and an empty set falls back to name lookups (`HasBuffNamed`). In combat the name lookup returns nil even for buffs that are up (section 7), so an icon that was showing before combat stays until combat ends, even if you rebuff (harmless).
+- **Well Fed and Well-Rested [user: work in game]:** `db.buffReminders.wellFed` and `wellRested` (default false, every class), checkboxes in a "Food and sleeping bag" section on page 5. Found by buff name like `ForeverXP-BuffReminder` (installed addon) does: "Well Fed" covers every food; "Well-Rested" is the Cozy Sleeping Bag buff (spell 429959, item 211527; the user calls it the coffee buff). Icons: `Spell_Misc_Food`; spell 429959's icon, else the bag's item icon. Well-Rested has no click action (`type` attribute nil).
+- **Well Fed food box [user confirmed]:** square icon picker (`CreateIconPicker`, below) right of the Well Fed checkbox (`db.buffReminders.wellFedFood`, item ID, 0 = None). The grid is rebuilt each time it opens from `BuffReminders:GetWellFedFoods()`: bag items with item class 0 (consumable) whose tooltip (`C_TooltipInfo.GetBagItem`) contains "well fed". If that food is in your bags, the Well Fed icon shows the food's icon and clicking it eats it (secure `type` "item", `item` "item:<id>"); tooltip "Click to eat <name>". `BAG_UPDATE_DELAYED` re-runs `UpdateState`. Missing entries now carry `action` ("spell", "item" or nil) and `value` instead of `castable`.
+- **Seal Reminder** (`Modules/SealReminder.lua`, new file in the `.toc` after SealTwister; `db.sealReminder` = `enabled` true, `seals` = { "Seal of Righteousness" }). Settings at the bottom of page 5 (Buff Reminders), "Seal Reminder" section (moved from page 7 at the user's request): checkbox and a square icon picker right of it (learned seals from `ns.paladinSeals` in `Core/BuffCatalog.lua`, read each time it opens; a chosen unlearned seal shows a question mark). Paladin only, learned seal only, in combat only (own `inCombat` flag from `PLAYER_REGEN_DISABLED/ENABLED`). Plain frame, mouse disabled, 64 px, mid-screen (`POS_Y` 40), gentle pulse on an inner frame. Seal missing: full alpha. Last 5 seconds (`WARN_SECONDS`): `FADING_ALPHA` 0.45. `Refresh` only draws from the tracked state and reads no auras.
+- **`CreateIconPicker(parent, x, y, options, getter, setter)` (`Core/UI.lua`, session 18):** 36 px cream box with the chosen icon; click opens a grid under the box (the user's choice; 8 columns, 32 px icons, so 7 seals fit one row near the page bottom); red ring on the chosen icon and on hover; name tooltip on hover. `options` is a list or a function (re-read on open) of `{ value, icon, label }`; an option without an icon shows its label ("None"). The user asked for icon boxes instead of text dropdowns for food and seals. `CreateDropdown` is unchanged from before session 18.
+- **How the seal is followed (rebuilt in session 18):** out of combat (`ReadSeal`, skipped while `inCombat`, `UnitAffectingCombat` or lockdown) the buff is read by name: up or not, `expirationTime` as `sealEnds`, `duration` learned per seal name (default 30 s). In combat only `UNIT_SPELLCAST_SUCCEEDED` is used (spell name via `C_Spell.GetSpellName`): the chosen seal starts it (`sealEnds` = now + learned length), another seal from `ns.paladinSeals` ends it, and two one-shot `C_Timer.NewTimer`s handle the last-5-seconds start and the end. Death ends it. **Judgement does not use up the seal in Forever [user]**, so it is ignored. Known limit: a seal that ends early in combat some other way (dispel, cancel) is not noticed until its timer runs out. The first version (`GetAuraDuration` duration objects, a step curve into `SetAlpha`) was removed because the aura lookups it depended on return nothing in combat.
+- **Why the first version failed [user readout, BugSack]:** in combat, for our tainted code: `GetAuraDataBySpellName` and `GetPlayerAuraBySpellID` return nil even with the seal up (docs: `RequiresNonSecretAura`); `GetUnitAuraInstanceIDs` errors ("Auras cannot be accessed when secret while tainted"); the `UNIT_AURA` update info is secret (`addedAuras` is a secret table, `isFullUpdate` a secret boolean; reading them errored). `UNIT_SPELLCAST_SUCCEEDED` spell IDs are readable ("spell 2495 Holy Strike (combat)"). The temporary `/jfsseal debug` was removed.
+- **Test commands:** `/jfsseal check` prints the chosen seal and its tracked state (up with seconds left, or missing) and its learned length. `/jfsseal show` toggles the icon outside combat.
+- **Seal twisting (framework only):** `seals` is an ordered list; only `seals[1]` is used, through `WantedSeal`. A twisting order would change only `WantedSeal`. Open design point: twisting swaps seals around the swing, not at the 5 second mark, so a sequence reminder would follow the swing timer (`PLAYER_SWING` is readable), not the seal timer.
+
 ### Other design facts still in force [code]
 Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`. `TrackerBar.lua`: `BOTTOM_TEXT_DROP 7`.
 
@@ -238,12 +250,12 @@ Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `MICR
 
 - **License:** MIT (`LICENSE` at the repo root and in `JackiesForeverSuite/LICENSE` so it ships). Copyright line "JackieReindeer" (a guess; the user can change it). Notes at the end of both: Poppins, Fredoka and Nunito are under the SIL Open Font License; `Media/Logo.tga` is commissioned art, not MIT, all rights reserved. Trainer data credit in `THIRD_PARTY.txt`.
 - **Copied-code scan (session 5):** only generic WoW boilerplate matched other installed addons.
-- **GitHub releases:** v0.1.0, v0.1.1, v0.2.0, v0.3.0, v0.3.1, v0.3.2, and **v0.3.3 (session 15, everything in this handoff): https://github.com/jackiereindeer/JackiesForeverSuite/releases/tag/v0.3.3** with `JackiesForeverSuite-v0.3.3.zip` attached. Friends download the zip from that page; https://github.com/jackiereindeer/JackiesForeverSuite/releases/latest always points at the newest release. If code changes after a release, the zip is stale: rebuild it and run `gh release upload v0.3.3 <zip> --clobber`, or make a new version.
+- **GitHub releases:** v0.1.0, v0.1.1, v0.2.0, v0.3.0, v0.3.1, v0.3.2, and **v0.3.3 (session 15, everything in this handoff): https://github.com/jackiereindeer/JackiesForeverSuite/releases/tag/v0.3.3** with `JackiesForeverSuite-v0.3.3.zip` attached. Friends download the zip from that page; https://github.com/jackiereindeer/JackiesForeverSuite/releases/latest always points at the newest release. If code changes after a release, the zip is stale: rebuild it and run `gh release upload v0.3.3 <zip> --clobber`, or make a new version. **v0.4.0 (session 18):** committed and pushed to `origin/main`, zip built for CurseForge. No GitHub release page was made (the user asked for a push, not a release; ask before `gh release create v0.4.0`), so `releases/latest` still shows v0.3.3 until one is made.
 
 ### CurseForge (the user does it by hand)
 - Uploads go to moderator review (minutes to three workdays). No AI rule. No external download links in the description. The name must not contain the game name; "Forever" was not flagged.
 - User choices [user]: license MIT, "Allow distribution to 3rd party".
-- **Approved and live on CurseForge [user, session 15]** (v0.3.2; v0.3.3 zip given for upload). The project URL was not shared. For later versions the user uploads each new zip as a new file on the existing project, with a short changelog (no links).
+- **Approved and live on CurseForge [user, session 15]** (v0.3.2; v0.3.3 zip given for upload; v0.4.0 zip and changelog given in session 18). The project URL was not shared. For later versions the user uploads each new zip as a new file on the existing project, with a short changelog (no links).
 - Upload API exists but needs the user's token; the user decided not to use it. Do not handle their token.
 
 ---
@@ -263,7 +275,7 @@ Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `MICR
 - **Blizzard frames are read and hooked, never changed** (spellbook, its spec icons, options).
 - BugGrabber errors: `C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\54628131#1\SavedVariables\!BugGrabber.lua` (written on `/reload` or logout). **Read this file instead of asking for BugSack screenshots (session 17):** the user does `/reload`, then read it. Each entry has message, stack, locals, count and a Unix `time`; convert the times and compare them with `git log` dates to tell old errors (already fixed) from new ones. Errors blamed on us inside Blizzard code (Edit Mode, `StanceButton1:SetShown`, `SetCooldown` secret values) were the old bar gap code, all from before its removal.
 - **Combat log is forbidden for addons in this client (session 17).** Registering `COMBAT_LOG_EVENT_UNFILTERED` raises `ADDON_ACTION_FORBIDDEN`; `pcall` does not hide it. Do not plan features on it.
-- **Auras in combat (session 17):** `C_UnitAuras.GetAuraDataByIndex` throws while auras are secret in combat. Use `C_UnitAuras.GetAuraDataBySpellName` in `pcall` and read fields through `ns:SafeValue` (Buff Reminders and Seal Twister do this). Our own code that runs from `C_Timer` or a hook is not covered by the event bus `pcall`.
+- **Auras in combat (sessions 17 and 18):** for our code, every buff read is blocked in combat: `GetAuraDataByIndex` and `GetUnitAuraInstanceIDs` throw, `GetAuraDataBySpellName` and `GetPlayerAuraBySpellID` return nil even when the buff is up (so nil in combat means unknown, not missing), and the `UNIT_AURA` update info is secret (never read its fields). Your own casts (`UNIT_SPELLCAST_SUCCEEDED` spell IDs) stay readable: follow buffs in combat from casts plus state read before combat (Seal Reminder does this). Buff Reminders and Seal Twister still use the name lookup in combat, so in combat they see every buff as missing. Our own code that runs from `C_Timer` or a hook is not covered by the event bus `pcall`.
 - **Swing timer is a reskin of Blizzard's bars**, not a custom bar. `PLAYER_SWING` is readable if a custom bar is ever wanted.
 - **Cast bar replaces Blizzard's by event removal only.** `STANDARD_TEXT_FONT` for in-game bars; Fredoka and Nunito only in our windows.
 - **Window Mover is always on**, no settings page.
@@ -284,7 +296,7 @@ Lua 5.1 (WoW flavor), no libraries. Files are a mix of CRLF and LF; git warns ab
 
 ### File structure (`JackiesForeverSuite/`) [code]
 ```
-JackiesForeverSuite.toc     Interface 16001, Version 0.3.3, SavedVariables: JackiesForeverSuiteDB
+JackiesForeverSuite.toc     Interface 16001, Version 0.4.0, SavedVariables: JackiesForeverSuiteDB
 THIRD_PARTY.txt             MIT notice for the copied trainer data (must ship)
 LICENSE                     MIT, plus font and logo notes
 CLAUDE.md, NOTES.md         not shipped (excluded from deploy and zip); NOTES.md is an unused checklist
@@ -296,7 +308,7 @@ Core/MapOverlayData.lua     generated map overlay file IDs (section 5f)
 Core/UI.lua                 style helpers (ns.Style), settings window, combo and fishing windows, /jfs, /reindeer, login message, Blizzard options panel button
 Media/                      Logo.tga (not MIT), Circle.tga, RoundRect.tga, StripeTile.tga, ScallopH.tga, ScallopV.tga, RoundBar.tga (cast/swing bars), Poppins fallback fonts + OFL.txt
 Fonts/                      Fredoka-SemiBold/Bold, Nunito-SemiBold/Bold, OFL-Fredoka.txt, OFL-Nunito.txt
-Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, FishingEnhancer, TrainingTab, CastBar
+Modules/                    QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, SealReminder, DotCalculator, FishingEnhancer, TrainingTab, CastBar
 ```
 Repo root also holds `HANDOFF.md`, `CLAUDE.md`, `LICENSE`, `Branding/`, `tools/`, `.gitignore`. Load order is the `.toc` order (Init, Config, data files, UI, then modules), so modules can use `ns.Style`.
 
@@ -341,11 +353,12 @@ Observed:
 
 ## 10. Next steps
 
-**State at the end of session 17:** BugSack clean after 5 hours of play [user]. The next chat is for new features. Do not re-check the old session 11 or 13 lists.
+**State at the end of session 18:** v0.4.0 committed and pushed. Everything except Seal Twisting tested and working [user]. Do not re-check the old session 11 or 13 lists.
 
-1. **New features (next chat):** the user will describe them. Follow section 7 (verify every API, frame and event name; no combat log; secret values in combat) and the dev loop in section 9.
-2. **Seal Twister (pending test):** the user's Paladin reaches level 40 soon. With the talent learned and an Echo up, run `/jfsseal` out of combat, read the real aura name and fix `ECHO_NAMES` in `Modules/SealTwister.lua` if it differs (5b). Then check the icons, glow, stack count in combat and `requireTalent` gating.
-3. **Not released:** sessions 16 and 17 (Krol'dok level, the two bug fixes) are only in local commits. v0.3.3 on GitHub and CurseForge has neither. A release needs a push, a version bump, a zip and the user's go-ahead for each step.
-4. **CurseForge:** live since session 15. New versions: build the zip, then the user uploads it by hand. If an upload fails, ask for the exact error.
-5. **World Map:** confirm the Mount Hyjal map ID with `/run print(C_Map.GetBestMapForUnit("player"))` in Hyjal.
-6. Open questions the user has not answered: remove the DoT Calculator (module, page 8, `.toc` entry) now that it can't work (5e); delete `NOTES.md`; keep or remove the Window Mover Shift+right-click reset; whether "JackieReindeer" is the right license name; whether `/jfs fishing` and Quick Keybind should also wait for combat to end instead of refusing.
+1. **CurseForge v0.4.0:** the user uploads `JackiesForeverSuite-v0.4.0.zip` by hand as a new file with the session 18 changelog. If an upload fails, ask for the exact error.
+2. **New features:** the user will describe them. Follow section 7 (verify every API, frame and event name; no combat log; secret values in combat) and the dev loop in section 9.
+3. **Seal Twister (pending test):** the user's Paladin reaches level 40 soon. With the talent learned and an Echo up, run `/jfsseal` out of combat, read the real aura name and fix `ECHO_NAMES` in `Modules/SealTwister.lua` if it differs (5b). Then check the icons, glow, stack count in combat and `requireTalent` gating.
+4. **GitHub release page for v0.4.0 (optional):** not made; ask before `gh release create v0.4.0` with the zip attached.
+5. **Future versions:** bump the `.toc` version, build the zip (section 2), the user uploads it to CurseForge by hand.
+6. **World Map:** confirm the Mount Hyjal map ID with `/run print(C_Map.GetBestMapForUnit("player"))` in Hyjal.
+7. Open questions the user has not answered: remove the DoT Calculator (module, page 8, `.toc` entry) now that it can't work (5e); delete `NOTES.md`; keep or remove the Window Mover Shift+right-click reset; whether "JackieReindeer" is the right license name; whether `/jfs fishing` and Quick Keybind should also wait for combat to end instead of refusing.
