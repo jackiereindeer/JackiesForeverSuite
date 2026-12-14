@@ -1,12 +1,14 @@
 # JackiesForeverSuite - Handoff Document
 
-Updated 2026-12-13, end of session 16. Read this fully before touching anything.
+Updated 2026-12-14, end of session 17. Read this fully before touching anything.
 
 **Keep this document current [user, session 16]: whenever a new chat does more bug fixes, update this handoff before the session ends (top summary, test status, the matching section 5 entry, git and release state, next steps).**
 
-Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), released v0.3.2, then darkened the bag windows (5j) and released **v0.3.3** (section 6). Session 16 gave the Krol'dok Stronghold pin its level (40-47, 5f). **Session 16 work is committed locally only: not pushed to GitHub and not released** (the user said "not now" to pushing).
+Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), released v0.3.2, then darkened the bag windows (5j) and released **v0.3.3** (section 6). Session 16 gave the Krol'dok Stronghold pin its level (40-47, 5f). Session 17 fixed the two live BugSack errors: Seal Twister reading buffs in combat (5b) and the DoT Calculator asking for the forbidden combat log (5e). **Sessions 16 and 17 are committed locally only: not pushed to GitHub and not released** (the user said "don't push anything online" in session 17).
 
-**Test status [user, session 16]: the user confirmed everything in the whole addon works in game, including all of sessions 13 to 15 and the full dungeon entrance pin list (5f). The only pending test is Seal Twister (5b), once the user's Paladin reaches level 40 (coming soon).**
+**Test status [user, session 17]: about 5 hours of play after the session 17 fixes with no BugSack errors. Everything else in the addon was already confirmed in session 16. Still pending: the real Echo aura names for Seal Twister (5b), once the user's Paladin reaches level 40.**
+
+**Next chat [user, session 17]: the user will add new features.** No bug work is waiting.
 
 `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini: never commit it. Several chats sometimes work in this folder at once, so run `git status` first and ask before committing anything you did not write.
 
@@ -45,6 +47,7 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 | 14 | Cast bar display text and Class Icon Portraits fix (5q), release v0.3.1; user confirmed the whole addon works in game |
 | 15 | Bar gap removed (bars belong to Edit Mode), sun/moon stays visible, fishing combat key fix, BetterFishing renamed Fishing Enhancer (5r), all dungeon entrance pins (5f), release v0.3.2; dark bag windows (5j), release v0.3.3 |
 | 16 | Dungeon pins confirmed in game, Krol'dok Stronghold level 40-47 (5f); local commit only |
+| 17 | BugSack cleanup: Seal Twister reads Echoes by name (5b), DoT Calculator stops asking for the combat log (5e); local commit only |
 
 Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, DotCalculator, FishingEnhancer, TrainingTab, CastBar. The settings window opens with `/jfs` (advertised) or `/reindeer` (hidden easter egg). In combat `/jfs` says it will open when combat ends and then opens; the window can always be closed. `/jfs fishing` opens the fishing window.
 
@@ -74,7 +77,7 @@ $src='C:\Users\braej\Documents\JackiesForeverSuiteRepo\JackiesForeverSuite'; $ds
 Robocopy exit codes 0 to 3 are success (1 = files copied, 2 = extra files in the target, 3 = both). Robocopy never deletes: a file removed from the repo must also be deleted from the AddOns folder by hand (done for `Media/Round.tga` in session 13). The user then runs `/reload`. **Since session 15 the user installs the addon from CurseForge, which unpacks into this same folder.** A deploy overwrites the CurseForge copy (fine for testing), and the CurseForge app may put its own version back on its next update; if a deployed fix does not show in game, check that first. **New or removed files in the `.toc`, new fonts and new media are only noticed after a full game restart.**
 
 ### Git
-Run `git log --oneline -10` for the real list. At the end of session 16 local `main` is ahead of `origin/main` (Krol'dok level and handoff commits, not pushed).
+Run `git log --oneline -10` for the real list. At the end of session 17 local `main` is ahead of `origin/main` by the session 16 commits (Krol'dok level, handoff) and the session 17 commits (`65f2ffe` bug fixes, handoff). None are pushed; the user said not to push online.
 
 **Standing rule: commit and push only when the user says so.** "Commit" or "push locally" means a local commit; "push" or "push to GitHub" means GitHub. Each approval covers that one action.
 
@@ -137,6 +140,7 @@ While Darkened Bars is on, each chat window not already black and opaque gets `F
 ### 5b. Seal Twister (session 6) [code]
 `Modules/SealTwister.lua`. Defaults `ns.defaults.sealTwister`: `enabled = true`, `requireTalent = false` (any Paladin), `glowThreshold = 3`, `redFlash = false`. Settings at the bottom of the Swing Timer page.
 - Up to 3 icons (22 px) in our own frame under `SwingTimerMainHandFrame` (screen center fallback). One icon per stack of an aura named in `ECHO_NAMES`. Glow is an engine alpha animation. Refresh is event driven, coalesced 0.1 s.
+- **Reading (session 17) [user: no errors in 5 hours of play]:** each name in `ECHO_NAMES` is looked up with `C_UnitAuras.GetAuraDataBySpellName` inside `pcall`. The old loop over `GetAuraDataByIndex` errored on every aura change in combat ("Auras cannot be accessed when secret while tainted", 429 times). If `applications` is secret in combat a stack counts as 1, so 3 stacks of one aura could show 1 icon [untested]. `/jfsseal` still lists by index, in `pcall`, and prints that buffs can't be read in combat.
 - Gating: Paladin; with `requireTalent`, also spec index 3 (Retribution) and a learned spell from `ECHO_NAMES`.
 - `/jfsseal` lists your buffs (watched marked `*`); `/jfsseal test N` shows N fake Echoes.
 - **`ECHO_NAMES = { "Unsealed Wrath", "Twist of Light" }` is an unconfirmed guess** from a Gemini spec. The talent is level 40 [old]. Check with `/jfsseal` once the talent is learned.
@@ -154,6 +158,8 @@ Files: `Modules/MacroMaker.lua`, page 6 and `BuildComboWindow` in `Core/UI.lua`,
 `QoL:ApplyLootSparkle` manages the CVar `outlineModeShowLootEffectWhenDisabled` (exists in this client [user]): set to 1 while checked, previous value saved in `db.qol.sparkleBackup`, restored on untick only if still 1. Waits for combat to end. `graphicsOutlineMode` is deliberately not changed.
 
 ### 5e. DoT Calculator (session 8) [code]
+**Does nothing in this client (session 17) [code, user].** It needs `COMBAT_LOG_EVENT_UNFILTERED` to learn tick damage, and this client forbids addons from registering it (`ADDON_ACTION_FORBIDDEN` on every load, even inside `pcall`). The saved `ticks` table was empty: it never learned anything. At the user's choice `SetLogListening` now only unregisters, which stops the error; the module and page 8 stay but never draw. Whether to remove the feature is an open question (section 10).
+
 `Modules/DotCalculator.lua`, page 8, `/jfsdot` readout. Defaults: `enabled`, `showSkull`, `opacity = 0.6`, purple `color`, learned `ticks` and `intervals` tables.
 - Tick damage and interval are learned per spellID from `COMBAT_LOG_EVENT_UNFILTERED` (`SPELL_PERIODIC_DAMAGE` from the player, non-crit). The combat log frame only listens while the module is on. Estimate = sum of `tick * round(remaining / interval)` over `HARMFUL|PLAYER` auras. Unlearned DoTs are not counted (errs low).
 - Drawing: our own child frame on the target health bar and on enemy nameplate bars (`ResolvePlateBar`). Skull when the estimate covers remaining health. All values through `ns:SafeValue`; each redraw in pcall; coalesced 0.1 s; no `OnUpdate`.
@@ -255,7 +261,9 @@ Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `MICR
 - **Edit Mode taint rule:** on Edit Mode frames (action bars, `StanceBar`, `MicroMenuContainer`, `MainStatusTrackingBarContainer`, swing timer bars) call `SetPointBase`, `SetScaleBase`, `SetShownBase` when they exist, never the overriding versions. Plain texture and color calls are safe.
 - **Bottom action bar positions belong to Edit Mode (session 15).** The old 4 px "bar gap" (moving MultiBarBottomLeft/Right and StanceBar up) was removed: Blizzard re-places all bottom bars in combat (`EditModeActionBarSystemMixin:UpdateGridLayout` runs on every stance bar update, which for a Paladin is every global cooldown, plus `PLAYER_REGEN_DISABLED`), and no combat-safe code can follow it. A secure `[combat]` state handler was tried and lost every time (readouts in session 15). Users who want more space move the bars in Edit Mode; Blizzard leaves bars that are not in their default position alone.
 - **Blizzard frames are read and hooked, never changed** (spellbook, its spec icons, options).
-- BugGrabber errors: `C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\54628131#1\SavedVariables\!BugGrabber.lua` (written on `/reload` or logout).
+- BugGrabber errors: `C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\54628131#1\SavedVariables\!BugGrabber.lua` (written on `/reload` or logout). **Read this file instead of asking for BugSack screenshots (session 17):** the user does `/reload`, then read it. Each entry has message, stack, locals, count and a Unix `time`; convert the times and compare them with `git log` dates to tell old errors (already fixed) from new ones. Errors blamed on us inside Blizzard code (Edit Mode, `StanceButton1:SetShown`, `SetCooldown` secret values) were the old bar gap code, all from before its removal.
+- **Combat log is forbidden for addons in this client (session 17).** Registering `COMBAT_LOG_EVENT_UNFILTERED` raises `ADDON_ACTION_FORBIDDEN`; `pcall` does not hide it. Do not plan features on it.
+- **Auras in combat (session 17):** `C_UnitAuras.GetAuraDataByIndex` throws while auras are secret in combat. Use `C_UnitAuras.GetAuraDataBySpellName` in `pcall` and read fields through `ns:SafeValue` (Buff Reminders and Seal Twister do this). Our own code that runs from `C_Timer` or a hook is not covered by the event bus `pcall`.
 - **Swing timer is a reskin of Blizzard's bars**, not a custom bar. `PLAYER_SWING` is readable if a custom bar is ever wanted.
 - **Cast bar replaces Blizzard's by event removal only.** `STANDARD_TEXT_FONT` for in-game bars; Fredoka and Nunito only in our windows.
 - **Window Mover is always on**, no settings page.
@@ -333,10 +341,11 @@ Observed:
 
 ## 10. Next steps
 
-**In-game test pending [session 16]: Seal Twister only.** Everything else, including the dungeon entrance pins, was confirmed working in game. Do not re-check the old session 11 or 13 lists.
+**State at the end of session 17:** BugSack clean after 5 hours of play [user]. The next chat is for new features. Do not re-check the old session 11 or 13 lists.
 
-1. **Seal Twister (pending test):** the user's Paladin reaches level 40 soon. With the talent learned and an Echo up, run `/jfsseal`, read the real aura name and fix `ECHO_NAMES` in `Modules/SealTwister.lua` if it differs (5b). Then check the icons, glow and `requireTalent` gating.
-2. **CurseForge:** live since session 15. New versions: build the zip, then the user uploads it by hand. If an upload fails, ask for the exact error.
-3. **Dungeon entrance pins (5f):** confirmed in session 16, including Krol'dok Stronghold's new level 40-47 [user]. Not released yet: v0.3.3 on GitHub and CurseForge still has no Krol'dok level.
-4. **World Map:** confirm the Mount Hyjal map ID with `/run print(C_Map.GetBestMapForUnit("player"))` in Hyjal.
-5. Open questions the user has not answered: delete `NOTES.md`; keep or remove the Window Mover Shift+right-click reset; whether "JackieReindeer" is the right license name; whether `/jfs fishing` and Quick Keybind should also wait for combat to end instead of refusing.
+1. **New features (next chat):** the user will describe them. Follow section 7 (verify every API, frame and event name; no combat log; secret values in combat) and the dev loop in section 9.
+2. **Seal Twister (pending test):** the user's Paladin reaches level 40 soon. With the talent learned and an Echo up, run `/jfsseal` out of combat, read the real aura name and fix `ECHO_NAMES` in `Modules/SealTwister.lua` if it differs (5b). Then check the icons, glow, stack count in combat and `requireTalent` gating.
+3. **Not released:** sessions 16 and 17 (Krol'dok level, the two bug fixes) are only in local commits. v0.3.3 on GitHub and CurseForge has neither. A release needs a push, a version bump, a zip and the user's go-ahead for each step.
+4. **CurseForge:** live since session 15. New versions: build the zip, then the user uploads it by hand. If an upload fails, ask for the exact error.
+5. **World Map:** confirm the Mount Hyjal map ID with `/run print(C_Map.GetBestMapForUnit("player"))` in Hyjal.
+6. Open questions the user has not answered: remove the DoT Calculator (module, page 8, `.toc` entry) now that it can't work (5e); delete `NOTES.md`; keep or remove the Window Mover Shift+right-click reset; whether "JackieReindeer" is the right license name; whether `/jfs fishing` and Quick Keybind should also wait for combat to end instead of refusing.
