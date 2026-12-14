@@ -4,11 +4,13 @@ Updated 2026-12-14, end of session 18. Read this fully before touching anything.
 
 **Keep this document current [user, session 16]: whenever a new chat does more bug fixes, update this handoff before the session ends (top summary, test status, the matching section 5 entry, git and release state, next steps).**
 
-Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), released v0.3.2, then darkened the bag windows (5j) and released **v0.3.3** (section 6). Session 16 gave the Krol'dok Stronghold pin its level (40-47, 5f). Session 17 fixed the two live BugSack errors: Seal Twister reading buffs in combat (5b) and the DoT Calculator asking for the forbidden combat log (5e). Session 18 added the Seal Reminder, Well Fed and Well-Rested reminders with a food picker, square icon pickers, and a fix so buff reminders work in combat (5s), and released **v0.4.0**: everything is committed and pushed to GitHub, the GitHub release page is up with the zip, and the zip was given for CurseForge (section 6). Then **v0.4.1**: the Well Fed reminder turns invisible during combat (5s), released the same way.
+Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), released v0.3.2, then darkened the bag windows (5j) and released **v0.3.3** (section 6). Session 16 gave the Krol'dok Stronghold pin its level (40-47, 5f). Session 17 fixed the two live BugSack errors: Seal Twister reading buffs in combat (5b) and the DoT Calculator asking for the forbidden combat log (5e). Session 18 added the Seal Reminder, Well Fed and Well-Rested reminders with a food picker, square icon pickers, and a fix so buff reminders work in combat (5s), and released **v0.4.0**: everything is committed and pushed to GitHub, the GitHub release page is up with the zip, and the zip was given for CurseForge (section 6). Then **v0.4.1**: the Well Fed reminder turns invisible during combat (5s), pushed and released on GitHub only. The user decided not to upload 0.4.1 to CurseForge.
 
-**Test status [user, end of session 18]: everything in the addon has been tested in game and works, except Seal Twisting (5b), which waits for the user's Paladin to reach level 40.**
+**Test status [user, end of session 18]: everything in the addon has been tested in game and works, except Seal Twisting (5b), which waits for the user's Paladin to reach level 40. The v0.4.1 change (Well Fed hides in combat) is [untested].**
 
-**Next: the user uploads the v0.4.1 zip to CurseForge by hand. After that: new features, or Seal Twisting once the Paladin is level 40.**
+**Next chat: new features, or Seal Twisting once the Paladin is level 40.**
+
+**Not on CurseForge yet: the v0.4.1 change (the Well Fed reminder hides during combat). Put it in the next CurseForge changelog.**
 
 `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini: never commit it. Several chats sometimes work in this folder at once, so run `git status` first and ask before committing anything you did not write.
 
@@ -255,7 +257,7 @@ Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `MICR
 ### CurseForge (the user does it by hand)
 - Uploads go to moderator review (minutes to three workdays). No AI rule. No external download links in the description. The name must not contain the game name; "Forever" was not flagged.
 - User choices [user]: license MIT, "Allow distribution to 3rd party".
-- **Approved and live on CurseForge [user, session 15]** (v0.3.2; v0.3.3 zip given for upload; v0.4.0 zip and changelog given in session 18). The project URL was not shared. For later versions the user uploads each new zip as a new file on the existing project, with a short changelog (no links).
+- **Approved and live on CurseForge [user, session 15]** (v0.3.2; v0.3.3 zip given for upload; v0.4.0 zip and changelog given in session 18; **v0.4.1 deliberately not uploaded [user]: its change goes in the next CurseForge changelog**). The project URL was not shared. For later versions the user uploads each new zip as a new file on the existing project, with a short changelog (no links).
 - Upload API exists but needs the user's token; the user decided not to use it. Do not handle their token.
 
 ---
@@ -353,9 +355,9 @@ Observed:
 
 ## 10. Next steps
 
-**State at the end of session 18:** v0.4.0 and v0.4.1 committed, pushed and released on GitHub. Everything except Seal Twisting tested and working [user]. Do not re-check the old session 11 or 13 lists.
+**State at the end of session 18:** v0.4.0 and v0.4.1 committed, pushed and released on GitHub; 0.4.1 is not on CurseForge. Everything except Seal Twisting tested and working [user]. Do not re-check the old session 11 or 13 lists.
 
-1. **CurseForge v0.4.1:** the user uploads `JackiesForeverSuite-v0.4.1.zip` by hand as a new file with the session 18 changelog. If an upload fails, ask for the exact error.
+1. **Next CurseForge upload:** its changelog must also list the v0.4.1 change: "Buff Reminders: the Well Fed reminder now disappears during combat and comes back when combat ends." (0.4.1 was not uploaded to CurseForge.)
 2. **New features:** the user will describe them. Follow section 7 (verify every API, frame and event name; no combat log; secret values in combat) and the dev loop in section 9.
 3. **Seal Twister (pending test):** the user's Paladin reaches level 40 soon. With the talent learned and an Echo up, run `/jfsseal` out of combat, read the real aura name and fix `ECHO_NAMES` in `Modules/SealTwister.lua` if it differs (5b). Then check the icons, glow, stack count in combat and `requireTalent` gating.
 4. **Future versions:** bump the `.toc` version, build the zip (section 2), the user uploads it to CurseForge by hand.
