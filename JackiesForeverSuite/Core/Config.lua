@@ -59,6 +59,7 @@ ns.defaults = {
     },
     buffReminders = {
         enabled = true,
+        hideInCities = true,    -- "Turn Off in Cities": no reminder icons in the six capital cities
         iconSize = 44,
         point = "CENTER",
         relPoint = "CENTER",

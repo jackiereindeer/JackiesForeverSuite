@@ -2031,6 +2031,9 @@ local function BuildSettingsWindow()
         CreateCheckbox(p, "Enable Per-Class Missing Buff Reminders", 0, 0,
             function() return db.buffReminders.enabled end,
             function(v) db.buffReminders.enabled = v; if Module() then Module():UpdateState() end end)
+        CreateCheckbox(p, "Turn Off in Cities", COL2, 0,
+            function() return db.buffReminders.hideInCities end,
+            function(v) db.buffReminders.hideInCities = v; if Module() then Module():UpdateState() end end)
 
         local className, classFile = UnitClass("player")
         local catalog = (ns.buffCatalog and ns.buffCatalog[classFile]) or {}

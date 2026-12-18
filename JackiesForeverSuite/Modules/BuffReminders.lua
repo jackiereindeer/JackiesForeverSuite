@@ -419,6 +419,26 @@ local function IsDead()
     return UnitIsDeadOrGhost ~= nil and ns:SafeValue(UnitIsDeadOrGhost("player")) == true
 end
 
+-- Map IDs of the capital cities, for "Turn Off in Cities". The game's own
+-- "resting" flag is not used because it is also on in every inn.
+local CITY_MAPS = {
+    [1453] = true,   -- Stormwind City
+    [1454] = true,   -- Orgrimmar
+    [1455] = true,   -- Ironforge
+    [1456] = true,   -- Thunder Bluff
+    [1457] = true,   -- Darnassus
+    [1458] = true,   -- Undercity
+}
+
+-- True while the player is in a capital city. If the map can't be read, the
+-- answer is no, so reminders are never lost by accident.
+local function IsInCity()
+    if not (C_Map and C_Map.GetBestMapForUnit) then return false end
+    local ok, mapID = pcall(C_Map.GetBestMapForUnit, "player")
+    mapID = ok and ns:SafeValue(mapID)
+    return mapID and CITY_MAPS[mapID] or false
+end
+
 -- Transparency may change during combat (Show and Hide may not). An icon
 -- whose buff is no longer missing (put back on mid-fight, or the player died)
 -- turns invisible at once; UpdateState hides it for real once combat ends.
@@ -438,9 +458,9 @@ end
 
 function BuffReminders:UpdateState()
     local db = ns:GetDB().buffReminders
-    -- No reminders while dead or a ghost.
+    -- No reminders while dead or a ghost, or (if chosen) in a city.
     local missing = {}
-    if db.enabled and not IsDead() then
+    if db.enabled and not IsDead() and not (db.hideInCities and IsInCity()) then
         local ok, list = pcall(GetMissingBuffs)
         if ok and type(list) == "table" then missing = list end
     end
@@ -495,6 +515,21 @@ ns:RegisterEvent("UNIT_AURA", function(_, unit)
         BuffReminders:UpdateState()
     end)
 end)
+
+-- Entering or leaving a city. Several of these can fire together, and the map
+-- may still be the old one at that instant, so one check runs half a second later.
+local zoneUpdateQueued = false
+local function OnZoneChange()
+    if zoneUpdateQueued then return end
+    zoneUpdateQueued = true
+    C_Timer.After(0.5, function()
+        zoneUpdateQueued = false
+        BuffReminders:UpdateState()
+    end)
+end
+ns:RegisterEvent("ZONE_CHANGED_NEW_AREA", OnZoneChange)
+ns:RegisterEvent("ZONE_CHANGED", OnZoneChange)
+ns:RegisterEvent("ZONE_CHANGED_INDOORS", OnZoneChange)
 
 -- Combat starts: the Well Fed icon turns invisible at once.
 ns:RegisterEvent("PLAYER_REGEN_DISABLED", function()

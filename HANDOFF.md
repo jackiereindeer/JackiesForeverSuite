@@ -1,16 +1,16 @@
 # JackiesForeverSuite - Handoff Document
 
-Updated 2026-12-14, end of session 18. Read this fully before touching anything.
+Updated 2026-12-18, session 19. Read this fully before touching anything.
 
 **Keep this document current [user, session 16]: whenever a new chat does more bug fixes, update this handoff before the session ends (top summary, test status, the matching section 5 entry, git and release state, next steps).**
 
-Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), released v0.3.2, then darkened the bag windows (5j) and released **v0.3.3** (section 6). Session 16 gave the Krol'dok Stronghold pin its level (40-47, 5f). Session 17 fixed the two live BugSack errors: Seal Twister reading buffs in combat (5b) and the DoT Calculator asking for the forbidden combat log (5e). Session 18 added the Seal Reminder, Well Fed and Well-Rested reminders with a food picker, square icon pickers, and a fix so buff reminders work in combat (5s), and released **v0.4.0**: everything is committed and pushed to GitHub, the GitHub release page is up with the zip, and the zip was given for CurseForge (section 6). Then **v0.4.1**: the Well Fed reminder turns invisible during combat (5s), pushed and released on GitHub only. The user decided not to upload 0.4.1 to CurseForge.
+Session 13 rebuilt the look of every window the addon draws (the user's "candy-cane cute" restyle spec, section 5l) and fixed a run of small in-game requests (5m to 5p). Session 14 fixed the cast bar text and the class icon portraits (5q) and released v0.3.1. Session 15 removed the bottom bar gap, kept the minimap sun/moon visible, fixed the fishing combat key release, renamed BetterFishing to Fishing Enhancer (5r), added and fixed dungeon entrance pins (5f), released v0.3.2, then darkened the bag windows (5j) and released **v0.3.3** (section 6). Session 16 gave the Krol'dok Stronghold pin its level (40-47, 5f). Session 17 fixed the two live BugSack errors: Seal Twister reading buffs in combat (5b) and the DoT Calculator asking for the forbidden combat log (5e). Session 18 added the Seal Reminder, Well Fed and Well-Rested reminders with a food picker, square icon pickers, and a fix so buff reminders work in combat (5s), and released **v0.4.0**: everything is committed and pushed to GitHub, the GitHub release page is up with the zip, and the zip was given for CurseForge (section 6). Then **v0.4.1**: the Well Fed reminder turns invisible during combat (5s), pushed and released on GitHub only. The user decided not to upload 0.4.1 to CurseForge. Session 19 restored the in-game copy (it had been overwritten with v0.4.0) and added "Turn Off in Cities" to the Buff Reminders page (5t), released as **v0.4.2**: committed, pushed, and the zip and changelog given for CurseForge. No GitHub release page was made for 0.4.2 (not asked).
 
-**Test status [user, end of session 18]: everything in the addon has been tested in game and works, except Seal Twisting (5b), which waits for the user's Paladin to reach level 40. The v0.4.1 change (Well Fed hides in combat) is [untested].**
+**Test status [user, end of session 18]: everything in the addon has been tested in game and works, except Seal Twisting (5b), which waits for the user's Paladin to reach level 40. The v0.4.1 change (Well Fed hides in combat) and the session 19 "Turn Off in Cities" checkbox (5t) are [untested].**
 
 **Next chat: new features, or Seal Twisting once the Paladin is level 40.**
 
-**Not on CurseForge yet: the v0.4.1 change (the Well Fed reminder hides during combat). Put it in the next CurseForge changelog.**
+**CurseForge: the v0.4.2 zip and changelog were given to the user (session 19). The changelog covers the v0.4.1 change too, since 0.4.1 was never uploaded there.**
 
 `JackiesForeverSuite_bundle.txt` in the repo root is an untracked upload file for Gemini: never commit it. Several chats sometimes work in this folder at once, so run `git status` first and ask before committing anything you did not write.
 
@@ -51,6 +51,7 @@ A modular World of Warcraft addon, **JackiesForeverSuite**, for the **"WoW: Fore
 | 16 | Dungeon pins confirmed in game, Krol'dok Stronghold level 40-47 (5f); local commit only |
 | 17 | BugSack cleanup: Seal Twister reads Echoes by name (5b), DoT Calculator stops asking for the combat log (5e); local commit only |
 | 18 | Seal Reminder, Well Fed and Well-Rested reminders with a food picker, icon pickers, buff reminders combat fix (5s); release v0.4.0 (pushed, GitHub release, zip for CurseForge) |
+| 19 | "Turn Off in Cities" for Buff Reminders (5t); version 0.4.2 (pushed, zip for CurseForge) |
 
 Modules, one file each in `Modules/` [code]: QoL, WorldMap, TrackerBar, DarkUI, WindowMover, BuffReminders, MacroMaker, SwingTimer, SealTwister, SealReminder, DotCalculator, FishingEnhancer, TrainingTab, CastBar. The settings window opens with `/jfs` (advertised) or `/reindeer` (hidden easter egg). In combat `/jfs` says it will open when combat ends and then opens; the window can always be closed. `/jfs fishing` opens the fishing window.
 
@@ -66,8 +67,8 @@ The client is a modern retail-style engine (`NineSlice`, `MainActionBar`, `C_Spe
 | Addon source in the repo | `...\JackiesForeverSuiteRepo\JackiesForeverSuite\` |
 | In-game copy (what WoW loads) | `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\JackiesForeverSuite\` |
 | Old duplicate, stale, ignore [old] | `C:\Users\braej\Documents\JackiesForeverSuite` |
-| Release zip v0.4.1 (session 18, for CurseForge) | `C:\Users\braej\Documents\JackiesForeverSuite-v0.4.1.zip` |
-| Older zips | `C:\Users\braej\Documents\JackiesForeverSuite-v0.4.0.zip`, `-v0.3.3.zip`, `-v0.3.2.zip`, `-v0.3.1.zip`, `-v0.3.0.zip`, `-v0.2.0.zip`, `-v0.1.0.zip` |
+| Release zip v0.4.2 (session 19, for CurseForge) | `C:\Users\braej\Documents\JackiesForeverSuite-v0.4.2.zip` |
+| Older zips | `C:\Users\braej\Documents\JackiesForeverSuite-v0.4.1.zip`, `-v0.4.0.zip`, `-v0.3.3.zip`, `-v0.3.2.zip`, `-v0.3.1.zip`, `-v0.3.0.zip`, `-v0.2.0.zip`, `-v0.1.0.zip` |
 | Restyle spec (session 13) | `Branding\restyle-spec\MASTER_PROMPT.md`, `Reference_Mockup.html` (original zip: the user's OneDrive Screenshots folder) |
 | Old logo (not used in game) | `Branding\jfs-logo-400.png` |
 
@@ -243,6 +244,9 @@ User request: other-faction flight masters (previously red-tinted) are skipped i
 - **Test commands:** `/jfsseal check` prints the chosen seal and its tracked state (up with seconds left, or missing) and its learned length. `/jfsseal show` toggles the icon outside combat.
 - **Seal twisting (framework only):** `seals` is an ordered list; only `seals[1]` is used, through `WantedSeal`. A twisting order would change only `WantedSeal`. Open design point: twisting swaps seals around the swing, not at the 5 second mark, so a sequence reminder would follow the swing timer (`PLAYER_SWING` is readable), not the seal timer.
 
+### 5t. Turn Off in Cities (session 19, v0.4.2) [code, untested]
+User request: no buff reminders in cities. Checkbox "Turn Off in Cities" at the top right of page 5 (`COL2`, 0), `db.buffReminders.hideInCities`, default **true** (the user wanted them gone). `IsInCity` in `BuffReminders.lua` compares `C_Map.GetBestMapForUnit("player")` with `CITY_MAPS` (1453 Stormwind, 1454 Orgrimmar, 1455 Ironforge, 1456 Thunder Bluff, 1457 Darnassus, 1458 Undercity; IDs agree in RXPGuides and, for three of them, Leatrix_Plus). `IsResting()` is not used because it is also true in inns. While in a city `UpdateState` treats nothing as missing, which covers class buffs, Well Fed and Well-Rested. `ZONE_CHANGED_NEW_AREA`, `ZONE_CHANGED` and `ZONE_CHANGED_INDOORS` re-check after 0.5 s. An unreadable map counts as not a city. The Seal Reminder is separate and unchanged (it only shows in combat).
+
 ### Other design facts still in force [code]
 Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `MICRO_SIZE_BOOST 1.2`, `BUFF_BORDER_THICKNESS 2`, `STANCE_BORDER_GROW 0`, `CHAT_MENU_ICON_CROP 0.22`, `MAIL_MIN_BRIGHTNESS 0.45`, `MAIL_OUTLINE_SIZE 1.5`, `CLASS_NAME_SHADE 0.85`, `CLASS_NAME_HEIGHT 14`, `PLAYER_OUTLINE_THICKNESS 2.5`, `TRACKER_OUTLINE_THICKNESS 2`, `DIVIDER_THICKNESS 2`, `DIVIDER_PLATE_HEIGHT 14`. `BuffReminders.lua`: `ICON_GAP 8`, `OUTLINE_THICKNESS 2`, `OUTLINE_STRENGTH 0.85`. `TrackerBar.lua`: `BOTTOM_TEXT_DROP 7`.
 
@@ -257,7 +261,7 @@ Tunables in `DarkUI.lua`: `ACTION_BAR_STRENGTH 0.7`, `BORDER_THICKNESS 2`, `MICR
 ### CurseForge (the user does it by hand)
 - Uploads go to moderator review (minutes to three workdays). No AI rule. No external download links in the description. The name must not contain the game name; "Forever" was not flagged.
 - User choices [user]: license MIT, "Allow distribution to 3rd party".
-- **Approved and live on CurseForge [user, session 15]** (v0.3.2; v0.3.3 zip given for upload; v0.4.0 zip and changelog given in session 18; **v0.4.1 deliberately not uploaded [user]: its change goes in the next CurseForge changelog**). The project URL was not shared. For later versions the user uploads each new zip as a new file on the existing project, with a short changelog (no links).
+- **Approved and live on CurseForge [user, session 15]** (v0.3.2; v0.3.3 zip given for upload; v0.4.0 zip and changelog given in session 18; **v0.4.1 deliberately not uploaded [user]: its change is in the v0.4.2 changelog**; v0.4.2 zip and changelog given in session 19). The project URL was not shared. For later versions the user uploads each new zip as a new file on the existing project, with a short changelog (no links).
 - Upload API exists but needs the user's token; the user decided not to use it. Do not handle their token.
 
 ---
@@ -298,7 +302,7 @@ Lua 5.1 (WoW flavor), no libraries. Files are a mix of CRLF and LF; git warns ab
 
 ### File structure (`JackiesForeverSuite/`) [code]
 ```
-JackiesForeverSuite.toc     Interface 16001, Version 0.4.1, SavedVariables: JackiesForeverSuiteDB
+JackiesForeverSuite.toc     Interface 16001, Version 0.4.2, SavedVariables: JackiesForeverSuiteDB
 THIRD_PARTY.txt             MIT notice for the copied trainer data (must ship)
 LICENSE                     MIT, plus font and logo notes
 CLAUDE.md, NOTES.md         not shipped (excluded from deploy and zip); NOTES.md is an unused checklist
@@ -355,9 +359,9 @@ Observed:
 
 ## 10. Next steps
 
-**State at the end of session 18:** v0.4.0 and v0.4.1 committed, pushed and released on GitHub; 0.4.1 is not on CurseForge. Everything except Seal Twisting tested and working [user]. Do not re-check the old session 11 or 13 lists.
+**State in session 19:** v0.4.2 committed and pushed; the newest GitHub release page is still v0.4.1. Everything except Seal Twisting, the Well Fed combat hide and Turn Off in Cities tested and working [user]. Do not re-check the old session 11 or 13 lists.
 
-1. **Next CurseForge upload:** its changelog must also list the v0.4.1 change: "Buff Reminders: the Well Fed reminder now disappears during combat and comes back when combat ends." (0.4.1 was not uploaded to CurseForge.)
+1. **Test v0.4.2 in game:** Well Fed disappears in combat and returns after; reminders disappear in a capital city, return outside it, and stay in an inn elsewhere; unticking "Turn Off in Cities" brings them back in the city.
 2. **New features:** the user will describe them. Follow section 7 (verify every API, frame and event name; no combat log; secret values in combat) and the dev loop in section 9.
 3. **Seal Twister (pending test):** the user's Paladin reaches level 40 soon. With the talent learned and an Echo up, run `/jfsseal` out of combat, read the real aura name and fix `ECHO_NAMES` in `Modules/SealTwister.lua` if it differs (5b). Then check the icons, glow, stack count in combat and `requireTalent` gating.
 4. **Future versions:** bump the `.toc` version, build the zip (section 2), the user uploads it to CurseForge by hand.
